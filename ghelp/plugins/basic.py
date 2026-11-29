@@ -422,19 +422,6 @@ HELP_SECTIONS: dict[str, dict] = {
             ("/forcesubscribe @channel", "require channel membership before chatting; make Maki admin there first. <code>/forcesubscribe off</code> stops it. Alias: /fsub."),
         ],
     },
-    "vc_monitor": {
-        "button": "VC joins",
-        "title": "VC join notices",
-        "intro": (
-            "Maki posts a joining participant's Telegram-visible name, username and ID, "
-            "then deletes the notice after <b>5 seconds</b>. Existing participants and "
-            "mute/unmute changes are not joins; no audio is recorded."
-        ),
-        "cmds": [
-            ("/vcmonitor [on|off|status]", "admins: enable, disable or check. Known Maki groups default on; an existing music assistant with group access is required. Status explains when unavailable."),
-        ],
-        "note": "Maki sends the notices. The assistant does not automatically join groups or voice chats.",
-    },
     "join_requests": {
         "button": "Join Requests",
         "title": "Join Requests",
@@ -811,8 +798,8 @@ HELP_CATEGORIES: dict[str, dict] = {
                 "sections": ["locks", "lock_types", "blocklist", "flood", "shield",
                              "linkdel", "editguard", "captcha", "nightmode"]},
     "members": {"button": "\U0001f44b Members", "title": "Members",
-                "desc": "Greetings, join requests, VC joins and Tag All.",
-                "sections": ["welcome", "join_requests", "vc_monitor", "tagall"]},
+                "desc": "Greetings, join requests and Tag All.",
+                "sections": ["welcome", "join_requests", "tagall"]},
     "content": {"button": "\U0001f4dd Notes & Content", "title": "Notes & Content",
                 "desc": "Notes, filters, rules, formatting, buttons and quote stickers.",
                 "sections": ["notes", "formatting", "buttons", "quotes"]},
@@ -837,7 +824,7 @@ _BUTTON_LABELS = {
     "blocklist": "\U0001f6ab Blocklist", "flood": "\U0001f30a Antiflood",
     "shield": "\U0001f6e1 Shield", "editguard": "\u270f\ufe0f Edit Guardian",
     "autodel": "\u23f1 Auto-delete", "nightmode": "\U0001f319 Night Mode",
-    "welcome": "\U0001f44b Greetings", "vc_monitor": "\U0001f399 VC Joins",
+    "welcome": "\U0001f44b Greetings",
     "join_requests": "\U0001f6aa Join Requests", "notes": "\U0001f4cc Notes & Rules",
     "fed": "\U0001f310 Federation", "tools": "\U0001f527 Tools",
     "quotes": "\U0001f4ac Quotes", "reminders": "\u23f0 Reminders & AFK",
@@ -970,7 +957,7 @@ def _ordered_function_keys() -> list[str]:
         "flood", "locks", "lock_types", "blocklist", "shield", "linkdel",
         "editguard", "egexempt", "captcha",
         # 3. members
-        "welcome", "join_requests", "tagall", "vc_monitor",
+        "welcome", "join_requests", "tagall",
         # 4. reference content members read
         "notes", "filters", "formatting", "buttons", "quotes",
         # 5. housekeeping

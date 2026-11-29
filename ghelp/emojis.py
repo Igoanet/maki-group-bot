@@ -141,7 +141,6 @@ SECTION_ICON_IDS: dict[str, str] = {
     "welcome": EMOJI_IDS["sparkles"],
     "join_requests": EMOJI_IDS["door"],
     "tagall": EMOJI_IDS["users"],
-    "vc_monitor": EMOJI_IDS["headphone"],
     "notes": EMOJI_IDS["pin"],
     "filters": EMOJI_IDS["search"],
     "formatting": EMOJI_IDS["star"],
