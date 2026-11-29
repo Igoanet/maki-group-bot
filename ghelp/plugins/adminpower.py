@@ -33,6 +33,9 @@ _TOTAL = len(RIGHTS)
 
 # where the assistant's user session lives (music bot owns it)
 _SESSION_FILES = (
+    "/home/ec2-user/repos/mikasa-music-bot/data/sessions.json",
+    "/home/ec2-user/repos/maki-group-bot/data/assistant_sessions.json",
+    "data/assistant_sessions.json",
     "/root/bobby_music/data/sessions.json",
     "/root/group_help/data/assistant_sessions.json",
 )
@@ -65,9 +68,9 @@ async def _scan() -> tuple:
 
     asst = Client("power_scan", api_id=config.API_ID, api_hash=config.API_HASH,
                   session_string=sess, in_memory=True)
-    await asst.start()
     rows = []
     try:
+        await asst.start()
         # a bot token's numeric prefix IS the bot's user id — no API
         # call needed, so this works outside the running client too.
         bot_id = int(config.BOT_TOKEN.split(":")[0])

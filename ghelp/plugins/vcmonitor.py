@@ -19,6 +19,7 @@ from pyrogram import enums, filters, types
 from pyrogram.errors import FloodWait
 
 from ghelp import app
+from ghelp.config import config
 from ghelp.database import db
 from ghelp.helpers import has_right, is_admin
 from ghelp.selfdel import autodel_reply
@@ -424,7 +425,12 @@ async def _sync_known_groups() -> None:
 # until the ban is lifted.  Maki is the bot that holds admin rights in these
 # groups, so it lifts the ban; the music bot owns the assistant session, so it
 # performs the join.  They share one small file on this host.
-_REJOIN_FILE = "/root/.maki_vc_rejoin.json"
+_DEFAULT_REJOIN_FILE = (
+    "/root/.maki_vc_rejoin.json"
+    if os.access("/root", os.W_OK)
+    else os.path.join("data", ".maki_vc_rejoin.json")
+)
+_REJOIN_FILE = os.getenv("VC_REJOIN_FILE", _DEFAULT_REJOIN_FILE)
 _ASSISTANT_ID = int(os.getenv("ASSISTANT_ID", "6189989810"))
 
 

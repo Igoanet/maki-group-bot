@@ -4,9 +4,12 @@ import asyncio
 import sqlite3
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from zoneinfo import ZoneInfo
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-IST = ZoneInfo("Asia/Kolkata")
+try:
+    IST = ZoneInfo("Asia/Kolkata")
+except ZoneInfoNotFoundError:
+    IST = timezone(timedelta(hours=5, minutes=30), name="Asia/Kolkata")
 DEFAULT_PATH = Path(__file__).resolve().parents[1] / "data" / "chatfight.sqlite3"
 PERIODS = {"day": "Today", "week": "This week", "all": "All time"}
 # The values in this tuple are Telegram message fields, rather than labels

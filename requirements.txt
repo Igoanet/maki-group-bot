@@ -17,4 +17,5 @@ python-socks==3.1.1
 qrcode==8.2
 TgCrypto==1.2.5
 typing_extensions==4.16.0
+tzdata>=2025.1
 yarl==1.25.1

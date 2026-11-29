@@ -2,8 +2,8 @@
 
 import asyncio
 import re
-from datetime import datetime, time as clock_time
-from zoneinfo import ZoneInfo
+from datetime import datetime, time as clock_time, timedelta, timezone
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from pyrogram import enums, filters, types
 
@@ -13,7 +13,10 @@ from ghelp.helpers import require_admin
 
 
 _TIME_RE = re.compile(r"^(?:[01]\d|2[0-3]):[0-5]\d$")
-_ZONE = ZoneInfo("Asia/Kolkata")
+try:
+    _ZONE = ZoneInfo("Asia/Kolkata")
+except ZoneInfoNotFoundError:
+    _ZONE = timezone(timedelta(hours=5, minutes=30), name="Asia/Kolkata")
 
 
 def _open_permissions() -> types.ChatPermissions:

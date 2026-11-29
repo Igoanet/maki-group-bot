@@ -1,11 +1,10 @@
-"""Rose parity extras: /tmute, /demote, /admincache, /echo, /say, /broadcast,
+"""Rose parity extras: /demote, /admincache, /echo, /say, /broadcast,
 warn aliases (/warnings /rmwarn /setwarnlimit /setwarnmode /setwarntime
-/warntime), /adminerror, /anonadmin, /privacy."""
+/warntime), /adminerror, /anonadmin, /privacy (/tmute lives in rosemod.py)."""
 
 import asyncio
 import html
 import logging
-import time
 
 from pyrogram import enums, filters, types
 from pyrogram.errors import FloodWait
@@ -14,11 +13,10 @@ from ghelp import app
 from ghelp.selfdel import autodel_reply
 from ghelp.config import config
 from ghelp.database import db
-from ghelp.helpers import (admin_cache_clear_chat, is_admin,
+from ghelp.helpers import (admin_cache_clear_chat,
                            is_owner, mention, parse_duration, require_admin,
                            require_owner, require_right, resolve_user)
 from ghelp.plugins.admin import (
-    _muted_permissions,
     _warn_target,
     require_warn_reset,
     warn_reset_denied,
@@ -37,70 +35,6 @@ async def _reply(m: types.Message, text: str, **kwargs):
     preserve_text = kwargs.pop("preserve_text", False)
     return await send_reply(
         m, text, concise=not preserve_text, client=app, **kwargs
-    )
-
-
-@app.on_message(filters.group & filters.command("tmute", prefixes=PRE))
-async def tmute(_, m: types.Message):
-    if not await require_right(m, "can_restrict_members", "Ban users"):
-        return
-    if m.reply_to_message and m.reply_to_message.from_user:
-        user = m.reply_to_message.from_user
-        dur_raw = m.command[1] if len(m.command) > 1 else ""
-        reason = " ".join(m.command[2:])
-    else:
-        if len(m.command) < 3:
-            await _reply(m, "Usage: reply <code>/tmute 2h</code> or "
-                            "<code>/tmute @user 2h [reason]</code>")
-            return
-        user = await resolve_user(m)
-        dur_raw = m.command[2]
-        reason = " ".join(m.command[3:])
-    if not user:
-        await _reply(m, "User not found. Next: reply to the user or provide an @username/id.")
-        return
-    secs = parse_duration(dur_raw)
-    if not secs:
-        if not dur_raw:
-            await _reply(m, "Usage: reply <code>/tmute 2h</code> or "
-                            "<code>/tmute @user 2h [reason]</code>")
-        else:
-            await _reply(m, "Invalid duration. Example: 10m, 2h, or 1d.")
-        return
-    if user.is_bot or await is_admin(m.chat.id, user.id):
-        await _reply(m, "Cannot mute admins or bots.")
-        return
-    try:
-        result = await app.restrict_chat_member(
-            m.chat.id, user.id, _muted_permissions(),
-            until_date=int(time.time()) + secs,
-        )
-        succeeded = result is not False
-    except Exception as exc:
-        logger.info("tmute: %s", exc)
-        succeeded = False
-    if not succeeded:
-        await _reply(
-            m,
-            failure_text(
-                m,
-                "mute",
-                user,
-                duration=dur_raw,
-                reason=reason,
-                detail="Restrict Members permission may be missing.",
-            ),
-        )
-        return
-    # A moderation mute supersedes any force-sub restriction on this user.
-    try:
-        from ghelp.plugins.forcesub import untrack_fsub
-        await untrack_fsub(m.chat.id, user.id)
-    except Exception:
-        pass
-    await _reply(
-        m,
-        action_text(m, "Muted", user, duration=dur_raw, reason=reason),
     )
 
 
