@@ -12,12 +12,15 @@ from __future__ import annotations
 
 import html
 import json
+import logging
 import os
 import re
 import aiohttp
 from pyrogram import types
 
 from ghelp.config import config
+
+logger = logging.getLogger(__name__)
 
 
 def _tg_url(value: str | None, fallback: str) -> str:
@@ -91,7 +94,10 @@ async def send_rich_message(
             data.add_field("message_effect_id", str(message_effect_id))
         async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=15)) as session:
             async with session.post(url, data=data) as resp:
-                return await resp.json()
+                res = await resp.json()
+                if not res.get('ok'):
+                    logger.warning('sendRichMessage(photo) failed: %s', res.get('description'))
+                return res
 
     payload: dict = {
         "chat_id": chat_id,
@@ -104,7 +110,10 @@ async def send_rich_message(
 
     async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=15)) as session:
         async with session.post(url, json=payload) as resp:
-            return await resp.json()
+            res = await resp.json()
+            if not res.get('ok'):
+                logger.warning('rich_message API call failed (%s): %s', url.rsplit('/', 1)[-1], res.get('description'))
+            return res
 
 
 async def edit_rich_message(
@@ -127,7 +136,10 @@ async def edit_rich_message(
 
     async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=15)) as session:
         async with session.post(url, json=payload) as resp:
-            return await resp.json()
+            res = await resp.json()
+            if not res.get('ok'):
+                logger.warning('rich_message API call failed (%s): %s', url.rsplit('/', 1)[-1], res.get('description'))
+            return res
 
 
 def get_start_blocks(
@@ -248,7 +260,10 @@ def get_help_menu_blocks(
     total_cmds: int,
     total_sections: int,
     owner: bool = False,
+    page: int = 1,
+    total_pages: int = 1,
 ) -> list[dict]:
+    page_tag = f"  ·  ᴘᴀɢᴇ {page}/{total_pages}" if total_pages > 1 else ""
     return [
         {
             "type": "paragraph",
@@ -258,7 +273,7 @@ def get_help_menu_blocks(
                 {"type": "bold", "text": "HELP & COMMANDS · MAKI GUARD"},
                 "\n",
                 {"type": "custom_emoji", "custom_emoji_id": "5895444149699612825", "alternative_text": "📊"},
-                {"type": "italic", "text": f"  {total_cmds} ᴄᴏᴍᴍᴀɴᴅs ɪɴ {total_sections} ᴍᴏᴅᴜʟᴇs"},
+                f"  {total_cmds} ᴄᴏᴍᴍᴀɴᴅs ɪɴ {total_sections} ᴍᴏᴅᴜʟᴇs{page_tag}",
             ],
         },
         {
@@ -319,7 +334,7 @@ def _html_to_rich_segments(raw_html: str) -> list[dict | str]:
         elif low.startswith("<i>") and low.endswith("</i>"):
             inner = html.unescape(re.sub(r"<[^>]+>", "", chunk[3:-4]))
             if inner:
-                parts.append({"type": "italic", "text": inner})
+                parts.append(inner)
         else:
             plain = html.unescape(re.sub(r"<[^>]+>", "", chunk))
             if plain:
@@ -378,7 +393,7 @@ def get_category_blocks(
         },
         {"type": "paragraph", "text": ["\u2800"]},
         {
-            "type": "blockquote",
+            "type": "expandable_blockquote",
             "text": [
                 {"type": "custom_emoji", "custom_emoji_id": "5893321843149902412", "alternative_text": "✨"},
                 "  ",
@@ -476,7 +491,7 @@ def get_section_blocks(
     if total_pages > 1:
         footer_segs.extend([
             {"type": "custom_emoji", "custom_emoji_id": "5316575093269214796", "alternative_text": "⏱"},
-            {"type": "italic", "text": f"  ᴘᴀɢᴇ {page} ᴏғ {total_pages} — ᴜsᴇ ɴᴇxᴛ / ᴘʀᴇᴠ ғᴏʀ ᴍᴏʀᴇ."},
+            {"type": "bold", "text": f"  ᴘᴀɢᴇ {page} ᴏғ {total_pages} — ᴜsᴇ ɴᴇxᴛ / ᴘʀᴇᴠ ғᴏʀ ᴍᴏʀᴇ."},
         ])
     if note:
         if footer_segs:

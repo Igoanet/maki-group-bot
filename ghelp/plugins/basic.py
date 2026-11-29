@@ -880,9 +880,10 @@ def _help_target(data: str):
         return None
     key = parts[2]
     if key == "main":
-        if len(parts) > 3:
+        if len(parts) > 4:
             return None
-        return ("main", 1)
+        page = parts[3] if len(parts) > 3 else 1
+        return ("main", _clamp_help_page(page, _main_page_count()))
     if key == "cat":
         if len(parts) != 4 or parts[3] not in HELP_CATEGORIES:
             return None
@@ -1035,22 +1036,62 @@ def _start_keyboard(username: str, private: bool, owner: bool = False) -> types.
     return ikm(rows)
 
 
-def _help_keyboard() -> types.InlineKeyboardMarkup:
-    """Flat grid of every module with Mikasa animated custom emoji icons."""
-    rows = []
+_MAIN_HELP_PAGE_SIZE = 15
+
+
+def _main_page_count() -> int:
+    keys = _ordered_function_keys()
+    return max(1, (len(keys) + _MAIN_HELP_PAGE_SIZE - 1) // _MAIN_HELP_PAGE_SIZE)
+
+
+def _menu_page_for_section(section: str | None) -> int:
+    if not section:
+        return 1
+    keys = _ordered_function_keys()
+    if section not in keys:
+        return 1
+    return keys.index(section) // _MAIN_HELP_PAGE_SIZE + 1
+
+
+def _help_keyboard(page: int = 1) -> types.InlineKeyboardMarkup:
+    """Paginated grid of all relevant module buttons (15/page) + Back/Close."""
+    keys = _ordered_function_keys()
+    total = _main_page_count()
+    current = _clamp_help_page(page, total)
+    start = (current - 1) * _MAIN_HELP_PAGE_SIZE
+    slice_keys = keys[start:start + _MAIN_HELP_PAGE_SIZE]
     items = [
         (
             f" {_strip_emoji(HELP_SECTIONS[key].get('button') or HELP_SECTIONS[key].get('title') or key)}",
             f"gh:help:{key}",
             SECTION_ICON_IDS.get(key, EMOJI_IDS["gear"]),
         )
-        for key in _ordered_function_keys()
+        for key in slice_keys
     ]
+    rows = []
     for i in range(0, len(items), 3):
         rows.append([
             ikb(label, callback_data=cb, style=enums.ButtonStyle.PRIMARY, icon_custom_emoji_id=icon_id)
             for label, cb, icon_id in items[i:i + 3]
         ])
+    if total > 1:
+        nav = []
+        if current > 1:
+            nav.append(ikb(
+                f" Prev ({current - 1}/{total})",
+                callback_data=f"gh:help:main:{current - 1}",
+                style=enums.ButtonStyle.SUCCESS,
+                icon_custom_emoji_id=EMOJI_IDS["protect_back"],
+            ))
+        if current < total:
+            nav.append(ikb(
+                f" Next ({current + 1}/{total})",
+                callback_data=f"gh:help:main:{current + 1}",
+                style=enums.ButtonStyle.SUCCESS,
+                icon_custom_emoji_id=EMOJI_IDS["forward"],
+            ))
+        if nav:
+            rows.append(nav)
     rows.append([
         ikb(
             " Back",
@@ -1113,11 +1154,14 @@ def _help_name() -> str:
     return str(name) if name else "Maki Guard"
 
 
-def _main_help_text() -> str:
+def _main_help_text(page: int = 1) -> str:
     total = sum(len(sec["cmds"]) for sec in HELP_SECTIONS.values())
+    tp = _main_page_count()
+    cp = _clamp_help_page(page, tp)
+    ptag = f" · ᴘᴀɢᴇ {cp}/{tp}" if tp > 1 else ""
     return (
         f"{emojis.STAR}  <b>HELP &amp; COMMANDS · {html.escape(_help_name().upper())}</b>\n"
-        f"{emojis.STATS}  <i>{total} ᴄᴏᴍᴍᴀɴᴅs ɪɴ {len(HELP_SECTIONS)} ᴍᴏᴅᴜʟᴇs</i>\n\n"
+        f"{emojis.STATS}  <i>{total} ᴄᴏᴍᴍᴀɴᴅs ɪɴ {len(HELP_SECTIONS)} ᴍᴏᴅᴜʟᴇs{ptag}</i>\n\n"
         f"<blockquote expandable>"
         f"{emojis.SPARKLES}  <b>ǫᴜɪᴄᴋ ᴛɪᴘs :</b>\n\n"
         f"{emojis.LIGHTNING}  ʀᴇᴘʟʏ ᴛᴏ ᴀ ᴍᴇssᴀɢᴇ ᴡʜᴇɴ ᴜsɪɴɢ ᴀᴅᴍɪɴ ᴄᴏᴍᴍᴀɴᴅs.\n"
@@ -1247,10 +1291,11 @@ def _section_keyboard(section=None, page=None) -> types.InlineKeyboardMarkup:
                 ))
             if nav:
                 rows.append(nav)
+    menu_page = _menu_page_for_section(section)
     rows.append([
         ikb(
             " Back",
-            callback_data="gh:help:main",
+            callback_data=f"gh:help:main:{menu_page}",
             style=enums.ButtonStyle.PRIMARY,
             icon_custom_emoji_id=EMOJI_IDS["protect_back"],
         ),
@@ -1481,12 +1526,13 @@ async def help_command(_, m: types.Message) -> None:
             return
 
         total = sum(len(sec["cmds"]) for sec in HELP_SECTIONS.values())
-        keyboard = _help_keyboard()
-        blocks = get_help_menu_blocks(total, len(HELP_SECTIONS), owner=_is_bot_owner(m.from_user))
+        tp = _main_page_count()
+        keyboard = _help_keyboard(1)
+        blocks = get_help_menu_blocks(total, len(HELP_SECTIONS), owner=_is_bot_owner(m.from_user), page=1, total_pages=tp)
         res = await send_rich_message(m.chat.id, blocks, reply_markup=keyboard)
         if not res.get("ok"):
             await m.reply_text(
-                _main_help_text(),
+                _main_help_text(1),
                 parse_mode=enums.ParseMode.HTML,
                 reply_markup=keyboard,
             )
@@ -1518,15 +1564,16 @@ async def _reopen_help(q: types.CallbackQuery) -> bool:
         return False
     try:
         total = sum(len(sec["cmds"]) for sec in HELP_SECTIONS.values())
-        keyboard = _help_keyboard()
+        tp = _main_page_count()
+        keyboard = _help_keyboard(1)
         from ghelp.rich_message import send_rich_message, get_help_menu_blocks
-        blocks = get_help_menu_blocks(total, len(HELP_SECTIONS), owner=_is_bot_owner(q.from_user))
+        blocks = get_help_menu_blocks(total, len(HELP_SECTIONS), owner=_is_bot_owner(q.from_user), page=1, total_pages=tp)
         res = await send_rich_message(chat_id, blocks, reply_markup=keyboard)
         if res.get("ok"):
             return True
         await app.send_message(
             chat_id,
-            _main_help_text(),
+            _main_help_text(1),
             parse_mode=enums.ParseMode.HTML,
             reply_markup=keyboard,
             disable_web_page_preview=True,
@@ -1627,10 +1674,24 @@ async def help_callback(_, q: types.CallbackQuery) -> None:
 
         if section == "main":
             total = sum(len(sec["cmds"]) for sec in HELP_SECTIONS.values())
-            text, keyboard = _main_help_text(), _help_keyboard()
+            tp = _main_page_count()
+            cp = _clamp_help_page(page, tp)
+            text, keyboard = _main_help_text(cp), _help_keyboard(cp)
             from ghelp.rich_message import edit_rich_message, get_help_menu_blocks
-            rich_blocks = get_help_menu_blocks(total, len(HELP_SECTIONS), owner=_is_bot_owner(q.from_user))
-            if getattr(message, "photo", None):
+            rich_blocks = get_help_menu_blocks(
+                total, len(HELP_SECTIONS), owner=_is_bot_owner(q.from_user), page=cp, total_pages=tp
+            )
+            # Detect whether coming from /start poster (legacy photo OR rich_message photo card)
+            came_from_start = bool(getattr(message, "photo", None)) or (
+                getattr(message, "reply_markup", None)
+                and any(
+                    "startgroup=" in str(getattr(btn, "url", "") or "")
+                    or getattr(btn, "callback_data", None) == "gh:start:info"
+                    for row in getattr(message.reply_markup, "inline_keyboard", [])
+                    for btn in row
+                )
+            )
+            if came_from_start:
                 await _media_help_transition(q, text, keyboard, rich_blocks=rich_blocks)
                 return
             res = await edit_rich_message(message.chat.id, message.id, rich_blocks, reply_markup=keyboard)
