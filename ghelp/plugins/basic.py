@@ -1061,30 +1061,83 @@ def _start_keyboard(username: str, private: bool, owner: bool = False) -> types.
     return ikm(rows)
 
 
-def _help_keyboard() -> types.InlineKeyboardMarkup:
-    """Flat grid of every module with Mikasa animated custom emoji icons."""
-    rows = []
-    items = [
-        (
-            f" {_strip_emoji(HELP_SECTIONS[key].get('button') or HELP_SECTIONS[key].get('title') or key)}",
-            f"gh:help:{key}",
-            SECTION_ICON_IDS.get(key, EMOJI_IDS["gear"]),
-        )
-        for key in _ordered_function_keys()
+_HELP_PAGE_GROUPS = [
+    ("MODERATION", EMOJI_IDS["shield"], "🛡", ["admin", "warns", "purges", "pins", "promote", "reports", "approval"]),
+    ("PROTECTION", EMOJI_IDS["lock"], "🔒", ["flood", "locks", "lock_types", "blocklist", "shield", "linkdel", "editguard", "egexempt", "captcha"]),
+    ("MEMBERS & GREETINGS", EMOJI_IDS["users"], "👥", ["welcome", "join_requests", "tagall"]),
+    ("NOTES & CONTENT", EMOJI_IDS["notes"], "🗒", ["notes", "formatting", "buttons", "quotes"]),
+    ("CLEANUP & UTILITIES", EMOJI_IDS["gear"], "⚙️", ["autodel", "clean_commands", "clean_service", "nightmode", "tools", "chatfight", "reminders", "extras", "misc", "commands"]),
+    ("SETTINGS & FEDS", EMOJI_IDS["tag"], "🔗", ["settings", "connections", "disabling", "import_export", "fed", "modernfeatures", "more", "aliases"]),
+    ("OWNER", EMOJI_IDS["crown"], "👑", ["owner", "massowner"]),
+]
+
+
+def _help_category_data(owner: bool = False) -> tuple[list[dict], int, int]:
+    """Build grouped unique commands covering every command on a single page."""
+    groups = _HELP_PAGE_GROUPS if owner else [g for g in _HELP_PAGE_GROUPS if g[0] != "OWNER"]
+    covered = {k for _, _, _, ks in _HELP_PAGE_GROUPS for k in ks if k in HELP_SECTIONS}
+    extra = [k for k in _ordered_function_keys() if k not in covered]
+    if extra:
+        groups = list(groups) + [("OTHER", EMOJI_IDS["star"], "⭐", extra)]
+
+    seen_global: set[str] = set()
+    categories: list[dict] = []
+    for title, cat_icon, cat_fb, keys in groups:
+        rows = []
+        for k in keys:
+            if k not in HELP_SECTIONS:
+                continue
+            sec = HELP_SECTIONS[k]
+            cmds_here = []
+            for usage, _ in sec["cmds"]:
+                tok = str(usage).split()[0]
+                if tok.lower() not in seen_global:
+                    seen_global.add(tok.lower())
+                    cmds_here.append(tok)
+            if cmds_here:
+                rows.append((
+                    SECTION_ICON_IDS.get(k, cat_icon),
+                    cat_fb,
+                    _strip_emoji(sec.get("button") or sec.get("title") or k),
+                    cmds_here,
+                ))
+        if rows:
+            categories.append({
+                "title": title,
+                "icon_id": cat_icon,
+                "fallback": cat_fb,
+                "rows": rows,
+            })
+    return categories, len(seen_global), len(HELP_SECTIONS)
+
+
+def _help_keyboard(owner: bool = False) -> types.InlineKeyboardMarkup:
+    """Clean Mikasa-style footer navigation only — no module/command button clutter."""
+    rows = [
+        [
+            ikb(
+                " Back",
+                callback_data="gh:start:back",
+                style=enums.ButtonStyle.DANGER,
+                icon_custom_emoji_id=EMOJI_IDS["protect_back"],
+            ),
+            ikb(
+                " Close",
+                callback_data="gh:close",
+                style=enums.ButtonStyle.DANGER,
+                icon_custom_emoji_id=EMOJI_IDS["cross"],
+            ),
+        ]
     ]
-    for i in range(0, len(items), 3):
+    if owner:
         rows.append([
-            ikb(label, callback_data=cb, style=enums.ButtonStyle.PRIMARY, icon_custom_emoji_id=icon_id)
-            for label, cb, icon_id in items[i:i + 3]
+            ikb(
+                " Owner Panel",
+                callback_data="gh:owner:panel",
+                style=enums.ButtonStyle.PRIMARY,
+                icon_custom_emoji_id=EMOJI_IDS["crown"],
+            )
         ])
-    rows.append([
-        ikb(
-            " Close",
-            callback_data="gh:close",
-            style=enums.ButtonStyle.DANGER,
-            icon_custom_emoji_id=EMOJI_IDS["cross"],
-        )
-    ])
     return ikm(rows)
 
 
@@ -1133,20 +1186,24 @@ def _help_name() -> str:
     return str(name) if name else "Maki Guard"
 
 
-def _main_help_text() -> str:
-    total = sum(len(sec["cmds"]) for sec in HELP_SECTIONS.values())
-    return (
-        f"{emojis.STAR}  <b>HELP &amp; COMMANDS · {html.escape(_help_name().upper())}</b>\n"
-        f"{emojis.STATS}  <i>{total} ᴄᴏᴍᴍᴀɴᴅs ɪɴ {len(HELP_SECTIONS)} ᴍᴏᴅᴜʟᴇs</i>\n\n"
-        f"<blockquote expandable>"
-        f"{emojis.SPARKLES}  <b>ǫᴜɪᴄᴋ ᴛɪᴘs :</b>\n\n"
-        f"{emojis.LIGHTNING}  ʀᴇᴘʟʏ ᴛᴏ ᴀ ᴍᴇssᴀɢᴇ ᴡʜᴇɴ ᴜsɪɴɢ ᴀᴅᴍɪɴ ᴄᴏᴍᴍᴀɴᴅs.\n"
-        f"{emojis.GEAR}  <code>/</code>, <code>!</code> ᴀɴᴅ <code>?</code> ᴀʟʟ ᴡᴏʀᴋ.\n"
-        f"{emojis.SEARCH}  <code>/help ban</code> ᴊᴜᴍᴘs sᴛʀᴀɪɢʜᴛ ᴛᴏ ᴀ ᴄᴏᴍᴍᴀɴᴅ.\n"
-        f"{emojis.BELL}  ᴡʀɪᴛᴇ <code>@admin</code> ᴛᴏ ᴀʟᴇʀᴛ ᴀʟʟ ɢʀᴏᴜᴘ ᴀᴅᴍɪɴs."
-        f"</blockquote>\n\n"
-        f"{emojis.LEAF}  <b>ᴛᴀᴘ ᴀɴʏ ᴍᴏᴅᴜʟᴇ ʙᴇʟᴏᴡ ᴛᴏ ᴇxᴘʟᴏʀᴇ ᴄᴏᴍᴍᴀɴᴅs</b>"
+def _main_help_text(owner: bool = False) -> str:
+    categories, unique_cmds, total_secs = _help_category_data(owner=owner)
+    parts = [
+        f"{emojis.STAR}  <b>HELP &amp; COMMANDS · {html.escape(_help_name().upper())}</b>",
+        f"{emojis.STATS}  <i>{unique_cmds} ᴄᴏᴍᴍᴀɴᴅs · {total_secs} ᴍᴏᴅᴜʟᴇs</i>",
+    ]
+    for cat in categories:
+        cat_tag = emojis.tg_emoji(cat["icon_id"], cat["fallback"])
+        lines = [f"{cat_tag}  <b>{html.escape(cat['title'])}</b>"]
+        for mod_icon, mod_fb, mod_name, cmds in cat["rows"]:
+            m_tag = emojis.tg_emoji(mod_icon, mod_fb)
+            cmd_line = html.escape(" ".join(cmds))
+            lines.append(f"{m_tag} <b>{html.escape(mod_name)}:</b> <code>{cmd_line}</code>")
+        parts.append("<blockquote expandable>" + "\n".join(lines) + "</blockquote>")
+    parts.append(
+        f"{emojis.SEARCH}  <code>/help ban</code> ғᴏʀ ᴅᴇᴛᴀɪʟᴇᴅ ᴄᴏᴍᴍᴀɴᴅ ᴜsᴀɢᴇ &amp; ᴇxᴀᴍᴘʟᴇs."
     )
+    return "\n\n".join(parts)
 
 
 def _section_text(key: str, page=None) -> str:
@@ -1500,15 +1557,17 @@ async def help_command(_, m: types.Message) -> None:
                 )
             return
 
-        total = sum(len(sec["cmds"]) for sec in HELP_SECTIONS.values())
-        keyboard = _help_keyboard()
-        blocks = get_help_menu_blocks(total, len(HELP_SECTIONS), owner=_is_bot_owner(m.from_user))
+        is_owner = _is_bot_owner(m.from_user)
+        categories, unique_cmds, total_secs = _help_category_data(owner=is_owner)
+        keyboard = _help_keyboard(owner=is_owner)
+        blocks = get_help_menu_blocks(unique_cmds, total_secs, owner=is_owner, categories=categories)
         res = await send_rich_message(m.chat.id, blocks, reply_markup=keyboard)
         if not res.get("ok"):
             await m.reply_text(
-                _main_help_text(),
+                _main_help_text(owner=is_owner),
                 parse_mode=enums.ParseMode.HTML,
                 reply_markup=keyboard,
+                link_preview_options=_NO_PREVIEW,
             )
     except Exception:
         await m.reply_text(
@@ -1517,7 +1576,7 @@ async def help_command(_, m: types.Message) -> None:
 
 
 _HELP_CB = (
-    r"^gh:(?:close|help:(?:main|cat|"
+    r"^gh:(?:close|start:back|help:(?:main|cat|"
     + "|".join(HELP_SECTIONS)
     + r")(?::[^:]*)?)$"
 )
@@ -1537,16 +1596,17 @@ async def _reopen_help(q: types.CallbackQuery) -> bool:
     if chat_id is None:
         return False
     try:
-        total = sum(len(sec["cmds"]) for sec in HELP_SECTIONS.values())
-        keyboard = _help_keyboard()
+        is_owner = _is_bot_owner(q.from_user)
+        categories, unique_cmds, total_secs = _help_category_data(owner=is_owner)
+        keyboard = _help_keyboard(owner=is_owner)
         from ghelp.rich_message import send_rich_message, get_help_menu_blocks
-        blocks = get_help_menu_blocks(total, len(HELP_SECTIONS), owner=_is_bot_owner(q.from_user))
+        blocks = get_help_menu_blocks(unique_cmds, total_secs, owner=is_owner, categories=categories)
         res = await send_rich_message(chat_id, blocks, reply_markup=keyboard)
         if res.get("ok"):
             return True
         await app.send_message(
             chat_id,
-            _main_help_text(),
+            _main_help_text(owner=is_owner),
             parse_mode=enums.ParseMode.HTML,
             reply_markup=keyboard,
             disable_web_page_preview=True,
@@ -1597,6 +1657,41 @@ async def help_callback(_, q: types.CallbackQuery) -> None:
             _log_help_failure("close", exc)
         return
 
+    if data == "gh:start:back":
+        await _answer_help(q)
+        message = getattr(q, "message", None)
+        if message is None:
+            return
+        try:
+            me = await app.get_me()
+            username = me.username or ""
+            is_priv = message.chat.type == enums.ChatType.PRIVATE
+            is_owner = _is_bot_owner(q.from_user)
+            kb = _start_keyboard(username, private=is_priv, owner=is_owner)
+            photo_path = _resolve_start_photo() if is_priv else None
+            from ghelp.rich_message import send_rich_message, get_start_blocks
+            blocks = get_start_blocks(
+                username,
+                getattr(config, "UPDATES_CHANNEL", None),
+                getattr(config, "SUPPORT_CHAT", None) or getattr(config, "OWNER_LINK", None),
+                has_photo=bool(photo_path),
+            )
+            chat_id = message.chat.id
+            try:
+                await message.delete()
+            except Exception:
+                pass
+            res = await send_rich_message(chat_id, blocks, reply_markup=kb, photo_path=photo_path)
+            if not res.get("ok"):
+                fallback = _start_fallback_text(username)
+                if photo_path:
+                    await app.send_photo(chat_id, photo=photo_path, caption=fallback, parse_mode=enums.ParseMode.HTML, reply_markup=kb)
+                else:
+                    await app.send_message(chat_id, fallback, parse_mode=enums.ParseMode.HTML, reply_markup=kb, disable_web_page_preview=True)
+        except Exception as exc:
+            _log_help_failure("start:back", exc)
+        return
+
     target = _help_target(data)
     if target is None:
         await _answer_help(q, "Help expired.", alert=True)
@@ -1611,10 +1706,11 @@ async def help_callback(_, q: types.CallbackQuery) -> None:
         await _answer_help(q)
 
         if section == "main":
-            total = sum(len(sec["cmds"]) for sec in HELP_SECTIONS.values())
-            text, keyboard = _main_help_text(), _help_keyboard()
+            is_owner = _is_bot_owner(q.from_user)
+            categories, unique_cmds, total_secs = _help_category_data(owner=is_owner)
+            text, keyboard = _main_help_text(owner=is_owner), _help_keyboard(owner=is_owner)
             from ghelp.rich_message import edit_rich_message, get_help_menu_blocks
-            rich_blocks = get_help_menu_blocks(total, len(HELP_SECTIONS), owner=_is_bot_owner(q.from_user))
+            rich_blocks = get_help_menu_blocks(unique_cmds, total_secs, owner=is_owner, categories=categories)
             if getattr(message, "photo", None):
                 await _media_help_transition(q, text, keyboard, rich_blocks=rich_blocks)
                 return
