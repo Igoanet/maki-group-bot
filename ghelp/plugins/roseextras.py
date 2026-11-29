@@ -23,7 +23,7 @@ from ghelp.plugins.admin import (
     warn_lock,
 )
 from ghelp.plugins.gtools import _bot_can_pin
-from ghelp.moderation_reply import action_text, failure_text, send_reply
+from ghelp.moderation_reply import send_reply
 from ghelp.sudo import is_sudo
 
 logger = logging.getLogger(__name__)
