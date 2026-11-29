@@ -1185,13 +1185,58 @@ def _section_text(key: str, page=None) -> str:
     out.append("")
     for usage, desc in commands:
         compact = " ".join(str(desc).split())
-        out.append(f"{emojis.NOTES}  <code>{html.escape(usage)}</code>")
+        out.append(f"{emojis.PIN}  <code>{html.escape(usage)}</code>")
         out.append(f"      <i>{compact}</i>")
     if total > 1:
         out += ["", f"{emojis.CLOCK}  <i>ᴘᴀɢᴇ {current} ᴏғ {total} — ᴜsᴇ ɴᴇxᴛ ғᴏʀ ᴍᴏʀᴇ.</i>"]
     if sec.get("note"):
         out += ["", f"{emojis.PIN}  <b>ɴᴏᴛᴇ :</b> {sec['note']}"]
     return "\n".join(out)
+
+
+def _category_blocks(cat: str) -> list[dict]:
+    from ghelp.rich_message import get_category_blocks
+    c = HELP_CATEGORIES[cat]
+    module_rows = [
+        (
+            SECTION_ICON_IDS.get(k, EMOJI_IDS["gear"]),
+            _strip_emoji(HELP_SECTIONS[k]["button"]),
+            len(HELP_SECTIONS[k]["cmds"]),
+        )
+        for k in c["sections"]
+    ]
+    total_cmds = sum(len(HELP_SECTIONS[k]["cmds"]) for k in c["sections"])
+    icon_id = SECTION_ICON_IDS.get(c["sections"][0], EMOJI_IDS["shield"]) if c["sections"] else EMOJI_IDS["shield"]
+    return get_category_blocks(
+        _strip_emoji(c["button"]),
+        c["desc"],
+        module_rows,
+        total_cmds,
+        icon_id=icon_id,
+    )
+
+
+def _section_blocks(key: str, page=None) -> list[dict]:
+    from ghelp.rich_message import get_section_blocks
+    sec = HELP_SECTIONS[key]
+    per_page = 7
+    total = max(1, (len(sec["cmds"]) + per_page - 1) // per_page)
+    try:
+        current = int(page)
+    except (TypeError, ValueError):
+        current = 1
+    current = max(1, min(page, total)) if isinstance(page, int) else max(1, min(current, total))
+    start = (current - 1) * per_page
+    commands = sec["cmds"][start:start + per_page]
+    return get_section_blocks(
+        _strip_emoji(sec["title"]),
+        sec.get("intro", ""),
+        commands,
+        note=sec.get("note"),
+        page=current,
+        total_pages=total,
+        icon_id=SECTION_ICON_IDS.get(key, EMOJI_IDS["shield"]),
+    )
 
 
 def _section_keyboard(section=None, page=None) -> types.InlineKeyboardMarkup:
@@ -1445,25 +1490,31 @@ async def help_command(_, m: types.Message) -> None:
     to the matching section (e.g. /help warns, /help ban)."""
     try:
         arg = (m.command[1] if len(m.command) > 1 else "").strip().lstrip("/!?").lower()
+        from ghelp.rich_message import send_rich_message, get_help_menu_blocks
         if arg in HELP_CATEGORIES:
-            await m.reply_text(
-                _category_text(arg), parse_mode=enums.ParseMode.HTML,
-                reply_markup=_category_keyboard(arg),
-            )
+            kb_cat = _category_keyboard(arg)
+            res = await send_rich_message(m.chat.id, _category_blocks(arg), reply_markup=kb_cat)
+            if not res.get("ok"):
+                await m.reply_text(
+                    _category_text(arg), parse_mode=enums.ParseMode.HTML,
+                    reply_markup=kb_cat,
+                )
             return
         section = arg if arg in HELP_SECTIONS else COMMAND_INDEX.get(arg)
         if section:
-            await m.reply_text(
-                _section_text(section, 1),
-                parse_mode=enums.ParseMode.HTML,
-                reply_markup=_section_keyboard(section, 1),
-                link_preview_options=_NO_PREVIEW,
-            )
+            kb_sec = _section_keyboard(section, 1)
+            res = await send_rich_message(m.chat.id, _section_blocks(section, 1), reply_markup=kb_sec)
+            if not res.get("ok"):
+                await m.reply_text(
+                    _section_text(section, 1),
+                    parse_mode=enums.ParseMode.HTML,
+                    reply_markup=kb_sec,
+                    link_preview_options=_NO_PREVIEW,
+                )
             return
 
         total = sum(len(sec["cmds"]) for sec in HELP_SECTIONS.values())
         keyboard = _help_keyboard()
-        from ghelp.rich_message import send_rich_message, get_help_menu_blocks
         blocks = get_help_menu_blocks(total, len(HELP_SECTIONS), owner=_is_bot_owner(m.from_user))
         res = await send_rich_message(m.chat.id, blocks, reply_markup=keyboard)
         if not res.get("ok"):
@@ -1600,16 +1651,25 @@ async def help_callback(_, q: types.CallbackQuery) -> None:
 
         if section == "cat":
             text, keyboard = _category_text(page), _category_keyboard(page)
+            rich_blocks = _category_blocks(page)
         else:
             text = _section_text(section, page)
             keyboard = _section_keyboard(section, page)
+            rich_blocks = _section_blocks(section, page)
 
         if getattr(message, "photo", None):
-            if await _media_help_transition(q, text, keyboard):
+            if await _media_help_transition(q, text, keyboard, rich_blocks=rich_blocks):
                 return
             if await _reopen_help(q):
                 return
             await _answer_help(q, "Help expired.", alert=True)
+            return
+
+        from ghelp.rich_message import edit_rich_message
+        res = await edit_rich_message(message.chat.id, message.id, rich_blocks, reply_markup=keyboard)
+        if res.get("ok"):
+            return
+        if "not modified" in str(res.get("description", "")).lower():
             return
 
         try:
@@ -1624,7 +1684,7 @@ async def help_callback(_, q: types.CallbackQuery) -> None:
             if "MESSAGE_NOT_MODIFIED" in str(exc):
                 return
             # Rich messages containing a photo block reject edit_text -> replace cleanly in-place
-            if await _media_help_transition(q, text, keyboard):
+            if await _media_help_transition(q, text, keyboard, rich_blocks=rich_blocks):
                 return
             _log_help_failure("edit", exc)
             await _answer_help(q, "This help menu expired — send /help again.", alert=True)

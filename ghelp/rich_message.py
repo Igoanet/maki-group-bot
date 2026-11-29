@@ -10,8 +10,10 @@ Matches Mikasa Music Bot's visual layout:
 
 from __future__ import annotations
 
+import html
 import json
 import os
+import re
 import aiohttp
 from pyrogram import types
 
@@ -318,7 +320,7 @@ def get_help_menu_blocks(
         ],
         [
             {"text": [{"type": "code", "text": "/q /fq /tq"}], "align": "left"},
-            _cmd_item("5892966078123872045", "📝", "Render quote stickers"),
+            _cmd_item("6255560325492379134", "🗒", "Render quote stickers"),
         ],
         [
             {"text": [{"type": "code", "text": "/chatfight /top"}], "align": "left"},
@@ -386,3 +388,203 @@ def get_help_menu_blocks(
             "cells": cells,
         },
     ]
+
+
+_TAG_TOKEN_RE = re.compile(r"(<(?:b|code|i)>.*?</(?:b|code|i)>)", re.IGNORECASE | re.DOTALL)
+
+
+def _html_to_rich_segments(raw_html: str) -> list[dict | str]:
+    """Convert simple <b> / <code> / <i> HTML fragments into Bot API rich-message segments."""
+    text = " ".join(str(raw_html or "").split())
+    if not text:
+        return []
+    parts: list[dict | str] = []
+    for chunk in _TAG_TOKEN_RE.split(text):
+        if not chunk:
+            continue
+        low = chunk.lower()
+        if low.startswith("<b>") and low.endswith("</b>"):
+            inner = html.unescape(re.sub(r"<[^>]+>", "", chunk[3:-4]))
+            if inner:
+                parts.append({"type": "bold", "text": inner})
+        elif low.startswith("<code>") and low.endswith("</code>"):
+            inner = html.unescape(re.sub(r"<[^>]+>", "", chunk[6:-7]))
+            if inner:
+                parts.append({"type": "code", "text": inner})
+        elif low.startswith("<i>") and low.endswith("</i>"):
+            inner = html.unescape(re.sub(r"<[^>]+>", "", chunk[3:-4]))
+            if inner:
+                parts.append({"type": "italic", "text": inner})
+        else:
+            plain = html.unescape(re.sub(r"<[^>]+>", "", chunk))
+            if plain:
+                parts.append(plain)
+    return parts or [""]
+
+
+def get_category_blocks(
+    title: str,
+    desc: str,
+    module_rows: list[tuple[str, str, int]],
+    total_cmds: int,
+    icon_id: str = "5893494861612455015",
+) -> list[dict]:
+    """Render a category overview using a bordered 2-column row/column table."""
+    cells: list[list[dict]] = [
+        [
+            {
+                "text": [
+                    {"type": "custom_emoji", "custom_emoji_id": icon_id, "alternative_text": "🛡"},
+                    {"type": "bold", "text": " MODULE"},
+                ],
+                "is_header": True,
+                "align": "left",
+            },
+            {
+                "text": [
+                    {"type": "custom_emoji", "custom_emoji_id": "5895444149699612825", "alternative_text": "📊"},
+                    {"type": "bold", "text": " COMMANDS"},
+                ],
+                "is_header": True,
+                "align": "left",
+            },
+        ]
+    ]
+    for mod_icon, mod_name, count in module_rows:
+        cells.append([
+            {
+                "text": [
+                    {"type": "custom_emoji", "custom_emoji_id": mod_icon, "alternative_text": "⚙️"},
+                    {"type": "bold", "text": f" {mod_name}"},
+                ],
+                "align": "left",
+            },
+            {"text": [{"type": "code", "text": f"{count} cmds"}], "align": "left"},
+        ])
+
+    return [
+        {
+            "type": "paragraph",
+            "text": [
+                {"type": "custom_emoji", "custom_emoji_id": icon_id, "alternative_text": "🛡"},
+                "  ",
+                {"type": "bold", "text": f"{title.upper()}  ({total_cmds} ᴄᴍᴅs)"},
+            ],
+        },
+        {"type": "paragraph", "text": ["\u2800"]},
+        {
+            "type": "blockquote",
+            "text": [
+                {"type": "custom_emoji", "custom_emoji_id": "5893321843149902412", "alternative_text": "✨"},
+                "  ",
+                *_html_to_rich_segments(desc),
+            ],
+        },
+        {"type": "paragraph", "text": ["\u2800"]},
+        {
+            "type": "table",
+            "is_bordered": True,
+            "is_striped": True,
+            "cells": cells,
+        },
+    ]
+
+
+def get_section_blocks(
+    title: str,
+    intro: str,
+    commands: list[tuple[str, str]],
+    note: str | None = None,
+    page: int = 1,
+    total_pages: int = 1,
+    icon_id: str = "5902016123972358349",
+) -> list[dict]:
+    """Render any /help module page as a Mikasa-style bordered 2-column row/column table."""
+    heading = f"{title} · {page}/{total_pages}" if total_pages > 1 else title
+    cells: list[list[dict]] = [
+        [
+            {
+                "text": [
+                    {"type": "custom_emoji", "custom_emoji_id": icon_id, "alternative_text": "🛡"},
+                    {"type": "bold", "text": " COMMAND"},
+                ],
+                "is_header": True,
+                "align": "left",
+            },
+            {
+                "text": [
+                    {"type": "custom_emoji", "custom_emoji_id": "5893321843149902412", "alternative_text": "✨"},
+                    {"type": "bold", "text": " DESCRIPTION"},
+                ],
+                "is_header": True,
+                "align": "left",
+            },
+        ]
+    ]
+    for usage, desc in commands:
+        cells.append([
+            {"text": [{"type": "code", "text": str(usage)}], "align": "left"},
+            {
+                "text": [
+                    {"type": "custom_emoji", "custom_emoji_id": icon_id, "alternative_text": "🛡"},
+                    " ",
+                    *_html_to_rich_segments(desc),
+                ],
+                "align": "left",
+            },
+        ])
+
+    blocks: list[dict] = [
+        {
+            "type": "paragraph",
+            "text": [
+                {"type": "custom_emoji", "custom_emoji_id": icon_id, "alternative_text": "🛡"},
+                "  ",
+                {"type": "bold", "text": heading},
+            ],
+        },
+    ]
+    if page == 1 and intro:
+        blocks.extend([
+            {"type": "paragraph", "text": ["\u2800"]},
+            {
+                "type": "expandable_blockquote",
+                "text": [
+                    {"type": "custom_emoji", "custom_emoji_id": "5893321843149902412", "alternative_text": "✨"},
+                    "  ",
+                    *_html_to_rich_segments(intro),
+                ],
+            },
+        ])
+
+    blocks.extend([
+        {"type": "paragraph", "text": ["\u2800"]},
+        {
+            "type": "table",
+            "is_bordered": True,
+            "is_striped": True,
+            "cells": cells,
+        },
+    ])
+
+    footer_segs: list[dict | str] = []
+    if total_pages > 1:
+        footer_segs.extend([
+            {"type": "custom_emoji", "custom_emoji_id": "5316575093269214796", "alternative_text": "⏱"},
+            {"type": "italic", "text": f"  ᴘᴀɢᴇ {page} ᴏғ {total_pages} — ᴜsᴇ ɴᴇxᴛ / ᴘʀᴇᴠ ғᴏʀ ᴍᴏʀᴇ."},
+        ])
+    if note:
+        if footer_segs:
+            footer_segs.append("\n")
+        footer_segs.extend([
+            {"type": "custom_emoji", "custom_emoji_id": "5895440460322706085", "alternative_text": "📌"},
+            {"type": "bold", "text": "  ɴᴏᴛᴇ : "},
+            *_html_to_rich_segments(note),
+        ])
+    if footer_segs:
+        blocks.extend([
+            {"type": "paragraph", "text": ["\u2800"]},
+            {"type": "paragraph", "text": footer_segs},
+        ])
+
+    return blocks

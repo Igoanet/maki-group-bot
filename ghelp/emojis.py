@@ -65,7 +65,7 @@ EMOJI_IDS = {
     "rocket": "5372917041193828849",           # 🚀 OutlineEmoji
     "search": "5397674675796985688",           # 🔍 MorkovkaAdaptive
     "add": "5213002459437342368",              # 💾 AnimatedActions
-    "notes": "5892966078123872045",            # 🎶 ProtectStatus
+    "notes": "6255560325492379134",            # 🗒 Rnxtcx
     "headphone": "6269555901628159084",        # 🎧 TgEmodziBot
     "replay": "6257944822615641633",           # 🔄 Rnxtcx
     "back": "6257833351034441574",             # ↩️ Rnxtcx
