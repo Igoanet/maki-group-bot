@@ -248,11 +248,8 @@ def get_help_menu_blocks(
     total_cmds: int,
     total_sections: int,
     owner: bool = False,
-    categories: list[dict] | None = None,
 ) -> list[dict]:
-    """All-commands single-page /help layout styled with animated emojis and
-    expandable category cards (no module button grid, no extra summary table)."""
-    blocks: list[dict] = [
+    return [
         {
             "type": "paragraph",
             "text": [
@@ -261,41 +258,41 @@ def get_help_menu_blocks(
                 {"type": "bold", "text": "HELP & COMMANDS · MAKI GUARD"},
                 "\n",
                 {"type": "custom_emoji", "custom_emoji_id": "5895444149699612825", "alternative_text": "📊"},
-                {"type": "italic", "text": f"  {total_cmds} ᴄᴏᴍᴍᴀɴᴅs · {total_sections} ᴍᴏᴅᴜʟᴇs"},
+                {"type": "italic", "text": f"  {total_cmds} ᴄᴏᴍᴍᴀɴᴅs ɪɴ {total_sections} ᴍᴏᴅᴜʟᴇs"},
             ],
         },
-    ]
-    for cat in (categories or []):
-        segs: list[dict | str] = [
-            {"type": "custom_emoji", "custom_emoji_id": cat["icon_id"], "alternative_text": cat["fallback"]},
-            {"type": "bold", "text": f"  {cat['title']}\n"},
-        ]
-        for mod_icon, mod_fb, mod_name, cmds in cat["rows"]:
-            segs.extend([
-                {"type": "custom_emoji", "custom_emoji_id": mod_icon, "alternative_text": mod_fb},
-                {"type": "bold", "text": f" {mod_name}: "},
-                {"type": "code", "text": " ".join(cmds)},
-                "\n",
-            ])
-        if isinstance(segs[-1], str) and segs[-1] == "\n":
-            segs.pop()
-        blocks.extend([
-            {"type": "paragraph", "text": ["\u2800"]},
-            {"type": "expandable_blockquote", "text": segs},
-        ])
-    blocks.extend([
-        {"type": "paragraph", "text": ["\u2800"]},
+        {
+            "type": "paragraph",
+            "text": ["\u2800"],
+        },
+        {
+            "type": "expandable_blockquote",
+            "text": [
+                {"type": "custom_emoji", "custom_emoji_id": "5893321843149902412", "alternative_text": "✨"},
+                {"type": "bold", "text": "  ǫᴜɪᴄᴋ ᴛɪᴘs :\n\n"},
+                {"type": "custom_emoji", "custom_emoji_id": "5893048571560726748", "alternative_text": "⚡"},
+                "  ʀᴇᴘʟʏ ᴛᴏ ᴀ ᴍᴇssᴀɢᴇ ᴡʜᴇɴ ᴜsɪɴɢ ᴀᴅᴍɪɴ ᴄᴏᴍᴍᴀɴᴅs.\n",
+                {"type": "custom_emoji", "custom_emoji_id": "5893161718179173515", "alternative_text": "⚙️"},
+                "  ", {"type": "code", "text": "/"}, ", ", {"type": "code", "text": "!"}, " ᴀɴᴅ ", {"type": "code", "text": "?"}, " ᴀʟʟ ᴡᴏʀᴋ.\n",
+                {"type": "custom_emoji", "custom_emoji_id": "5397674675796985688", "alternative_text": "🔍"},
+                "  ", {"type": "code", "text": "/help ban"}, " ᴊᴜᴍᴘs sᴛʀᴀɪɢʜᴛ ᴛᴏ ᴀ ᴄᴏᴍᴍᴀɴᴅ.\n",
+                {"type": "custom_emoji", "custom_emoji_id": "5431374840332302296", "alternative_text": "🔔"},
+                "  ᴡʀɪᴛᴇ ", {"type": "code", "text": "@admin"}, " ᴛᴏ ᴀʟᴇʀᴛ ᴀʟʟ ɢʀᴏᴜᴘ ᴀᴅᴍɪɴs.",
+            ],
+        },
+        {
+            "type": "paragraph",
+            "text": ["\u2800"],
+        },
         {
             "type": "paragraph",
             "text": [
-                {"type": "custom_emoji", "custom_emoji_id": "5397674675796985688", "alternative_text": "🔍"},
+                {"type": "custom_emoji", "custom_emoji_id": "5893402730268987918", "alternative_text": "🍀"},
                 "  ",
-                {"type": "code", "text": "/help ban"},
-                "  ғᴏʀ ᴅᴇᴛᴀɪʟᴇᴅ ᴄᴏᴍᴍᴀɴᴅ ᴜsᴀɢᴇ & ᴇxᴀᴍᴘʟᴇs.",
+                {"type": "bold", "text": "ᴛᴀᴘ ᴀɴʏ ᴍᴏᴅᴜʟᴇ ʙᴇʟᴏᴡ ᴛᴏ ᴇxᴘʟᴏʀᴇ ᴄᴏᴍᴍᴀɴᴅs"},
             ],
         },
-    ])
-    return blocks
+    ]
 
 
 _TAG_TOKEN_RE = re.compile(r"(<(?:b|code|i)>.*?</(?:b|code|i)>)", re.IGNORECASE | re.DOTALL)

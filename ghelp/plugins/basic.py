@@ -70,51 +70,6 @@ HELP_SECTIONS: dict[str, dict] = {
         ],
         "note": "/trust and /exempt are older names for /editfree; /promote editor also works.",
     },
-    "more": {
-        "button": "\u2795 More commands",
-        "title": "More commands \u2014 owner, sudo and utility tools",
-        "intro": "The rest of the commands: your own messages, federation bans, "
-                 "sudo management, broadcast and other utilities.",
-        "cmds": [
-            ("/addsudo", "add a user to the sudo list (owner)."),
-            ("/broadcast", "send a message to every group (owner)."),
-            ("/clearme", "delete your own recent messages here."),
-            ("/clearme_session", "delete your messages from this session."),
-            ("/clearme_stop", "stop a running clean-me."),
-            ("/delsudo", "remove a user from the sudo list (owner)."),
-            ("/fqallow", "allow a user to use fake quotes (owner)."),
-            ("/fqallowed", "show who may use fake quotes."),
-            ("/fqdeny", "block a user from fake quotes (owner)."),
-            ("/gban", "globally ban a user across the federation."),
-            ("/ginfo", "details about this group."),
-            ("/groups", "list every group the bot serves (owner)."),
-            ("/gsay", "send a message as the group."),
-            ("/gunban", "lift a global ban."),
-            ("/help", "this help menu. /help ban jumps straight to a command."),
-            ("/listsudo", "show the sudo list (owner)."),
-            ("/massban", "ban many users at once (owner)."),
-            ("/restrict", "restrict a member - reply to their message."),
-            ("/restricted", "list the restricted members."),
-            ("/rmsudo", "clear the sudo list (owner)."),
-            ("/start", "utility command."),
-            ("/sudolist", "utility command."),
-            ("/unrestrict", "utility command."),
-        ],
-        "note": "Owner and sudo commands only work for listed accounts.",
-    },
-    "commands": {
-        "button": "\U0001f916 Command centre",
-        "title": "\U0001f916 Command centre — every command in DM",
-        "intro": "Send <code>/commands</code> in my private chat for a "
-                 "categorised browser of every command, with usage and a "
-                 "description. <code>/cmds</code> and <code>/menu</code> do "
-                 "the same.",
-        "cmds": [
-            ("/commands", "open the categorised command browser in DM."),
-            ("/cmds", "alias for /commands."),
-            ("/menu", "alias for /commands."),
-        ],
-    },
     "extras": {
         "button": "\U0001f9f0 Extras",
         "title": "\U0001f9f0 Extras — new group tools",
@@ -539,6 +494,9 @@ HELP_SECTIONS: dict[str, dict] = {
         "cmds": [
             ("/q", "reply to a message: make a quote sticker. Add @username to keep the same text but show that real account, or add a custom name. Also /quote."),
             ("/fq @user text", "fake quote: their name and photo, your words. Or reply to someone with <code>/fq text</code>. Also /tq. The bot owner can't be fake-quoted unless he allows you."),
+            ("/fqallow", "owner: allow a user to use fake quotes."),
+            ("/fqdeny", "owner: block a user from fake quotes."),
+            ("/fqallowed", "show who may use fake quotes."),
         ],
     },
     "reminders": {
@@ -637,6 +595,9 @@ HELP_SECTIONS: dict[str, dict] = {
             ("/info", "show a user's information."),
             ("/donate", "show donation information, when configured."),
             ("/limits", "show configured bot limits."),
+            ("/commands", "open the full command list (also /cmds, /menu)."),
+            ("/help [topic]", "open help or jump straight to a command."),
+            ("/start", "bot start panel & quick overview."),
         ],
     },
     "formatting": {
@@ -700,6 +661,9 @@ HELP_SECTIONS: dict[str, dict] = {
             ("/del", "delete the replied message."),
             ("/purgefrom", "mark a replied message as the start."),
             ("/purgeto", "delete between the marked start and this reply."),
+            ("/clearme", "delete your own recent messages here."),
+            ("/clearme_session", "delete your messages from this session."),
+            ("/clearme_stop", "stop a running clear-me cleanup."),
         ],
     },
     "reports": {
@@ -742,6 +706,16 @@ HELP_SECTIONS: dict[str, dict] = {
             ("/chatlink <chat_id>", "get the group's invite link. Also /grouplink."),
             ("/power", "every group the bot is in, with its admin rights. Also /adminpower, /mygroups."),
             ("/refreshgroups", "verify stored groups against Telegram. Also /groupsync."),
+            ("/owner", "open the interactive Owner Panel."),
+            ("/groups", "list every group the bot serves."),
+            ("/ginfo <id>", "group details and bot rights."),
+            ("/gsay <id> text", "post a message in a group as Maki."),
+            ("/gban", "globally ban a user across groups."),
+            ("/gunban", "lift a global ban."),
+            ("/massban <id>", "mass-ban members in a group."),
+            ("/broadcast", "send a message to every group."),
+            ("/addsudo /delsudo", "manage sudo admins (also /listsudo, /sudolist, /rmsudo)."),
+            ("/restrict /unrestrict", "restrict or restore user feature access (also /restricted)."),
         ],
     },
     "import_export": {
@@ -808,7 +782,7 @@ HELP_CATEGORIES: dict[str, dict] = {
               "sections": ["autodel", "clean_commands", "clean_service"]},
     "tools": {"button": "\U0001f9f0 Group Tools", "title": "Group Tools",
               "desc": "Everyday tools, Chat Fight, reminders, AFK and extras.",
-              "sections": ["tools", "chatfight", "reminders", "extras", "misc", "commands"]},
+              "sections": ["tools", "chatfight", "reminders", "extras", "misc"]},
     "settings": {"button": "\u2699\ufe0f Settings", "title": "Settings",
                  "desc": "Bot settings, logs, PM connection, disabling, backup and federations.",
                  "sections": ["settings", "connections", "disabling", "import_export", "fed"]},
@@ -963,12 +937,12 @@ def _ordered_function_keys() -> list[str]:
         # 5. housekeeping
         "autodel", "clean_commands", "clean_service", "nightmode",
         # 6. everyday utilities
-        "tools", "chatfight", "reminders", "afk", "extras", "misc", "commands",
+        "tools", "chatfight", "reminders", "afk", "extras", "misc",
         # 7. configuration, then owner-only
         "settings", "connections", "disabling", "import_export", "fed",
         "owner", "massowner",
-        # 8. catch-all
-        "modernfeatures", "more",
+        # 8. modern features
+        "modernfeatures",
     ]
     keys = [k for k in order if k in HELP_SECTIONS]
     keys += [k for k in HELP_SECTIONS if k not in keys]
@@ -1061,83 +1035,36 @@ def _start_keyboard(username: str, private: bool, owner: bool = False) -> types.
     return ikm(rows)
 
 
-_HELP_PAGE_GROUPS = [
-    ("MODERATION", EMOJI_IDS["shield"], "🛡", ["admin", "warns", "purges", "pins", "promote", "reports", "approval"]),
-    ("PROTECTION", EMOJI_IDS["lock"], "🔒", ["flood", "locks", "lock_types", "blocklist", "shield", "linkdel", "editguard", "egexempt", "captcha"]),
-    ("MEMBERS & GREETINGS", EMOJI_IDS["users"], "👥", ["welcome", "join_requests", "tagall"]),
-    ("NOTES & CONTENT", EMOJI_IDS["notes"], "🗒", ["notes", "formatting", "buttons", "quotes"]),
-    ("CLEANUP & UTILITIES", EMOJI_IDS["gear"], "⚙️", ["autodel", "clean_commands", "clean_service", "nightmode", "tools", "chatfight", "reminders", "extras", "misc", "commands"]),
-    ("SETTINGS & FEDS", EMOJI_IDS["tag"], "🔗", ["settings", "connections", "disabling", "import_export", "fed", "modernfeatures", "more", "aliases"]),
-    ("OWNER", EMOJI_IDS["crown"], "👑", ["owner", "massowner"]),
-]
-
-
-def _help_category_data(owner: bool = False) -> tuple[list[dict], int, int]:
-    """Build grouped unique commands covering every command on a single page."""
-    groups = _HELP_PAGE_GROUPS if owner else [g for g in _HELP_PAGE_GROUPS if g[0] != "OWNER"]
-    covered = {k for _, _, _, ks in _HELP_PAGE_GROUPS for k in ks if k in HELP_SECTIONS}
-    extra = [k for k in _ordered_function_keys() if k not in covered]
-    if extra:
-        groups = list(groups) + [("OTHER", EMOJI_IDS["star"], "⭐", extra)]
-
-    seen_global: set[str] = set()
-    categories: list[dict] = []
-    for title, cat_icon, cat_fb, keys in groups:
-        rows = []
-        for k in keys:
-            if k not in HELP_SECTIONS:
-                continue
-            sec = HELP_SECTIONS[k]
-            cmds_here = []
-            for usage, _ in sec["cmds"]:
-                tok = str(usage).split()[0]
-                if tok.lower() not in seen_global:
-                    seen_global.add(tok.lower())
-                    cmds_here.append(tok)
-            if cmds_here:
-                rows.append((
-                    SECTION_ICON_IDS.get(k, cat_icon),
-                    cat_fb,
-                    _strip_emoji(sec.get("button") or sec.get("title") or k),
-                    cmds_here,
-                ))
-        if rows:
-            categories.append({
-                "title": title,
-                "icon_id": cat_icon,
-                "fallback": cat_fb,
-                "rows": rows,
-            })
-    return categories, len(seen_global), len(HELP_SECTIONS)
-
-
-def _help_keyboard(owner: bool = False) -> types.InlineKeyboardMarkup:
-    """Clean Mikasa-style footer navigation only — no module/command button clutter."""
-    rows = [
-        [
-            ikb(
-                " Back",
-                callback_data="gh:start:back",
-                style=enums.ButtonStyle.DANGER,
-                icon_custom_emoji_id=EMOJI_IDS["protect_back"],
-            ),
-            ikb(
-                " Close",
-                callback_data="gh:close",
-                style=enums.ButtonStyle.DANGER,
-                icon_custom_emoji_id=EMOJI_IDS["cross"],
-            ),
-        ]
+def _help_keyboard() -> types.InlineKeyboardMarkup:
+    """Flat grid of every module with Mikasa animated custom emoji icons."""
+    rows = []
+    items = [
+        (
+            f" {_strip_emoji(HELP_SECTIONS[key].get('button') or HELP_SECTIONS[key].get('title') or key)}",
+            f"gh:help:{key}",
+            SECTION_ICON_IDS.get(key, EMOJI_IDS["gear"]),
+        )
+        for key in _ordered_function_keys()
     ]
-    if owner:
+    for i in range(0, len(items), 3):
         rows.append([
-            ikb(
-                " Owner Panel",
-                callback_data="gh:owner:panel",
-                style=enums.ButtonStyle.PRIMARY,
-                icon_custom_emoji_id=EMOJI_IDS["crown"],
-            )
+            ikb(label, callback_data=cb, style=enums.ButtonStyle.PRIMARY, icon_custom_emoji_id=icon_id)
+            for label, cb, icon_id in items[i:i + 3]
         ])
+    rows.append([
+        ikb(
+            " Back",
+            callback_data="gh:start:back",
+            style=enums.ButtonStyle.DANGER,
+            icon_custom_emoji_id=EMOJI_IDS["protect_back"],
+        ),
+        ikb(
+            " Close",
+            callback_data="gh:close",
+            style=enums.ButtonStyle.DANGER,
+            icon_custom_emoji_id=EMOJI_IDS["cross"],
+        ),
+    ])
     return ikm(rows)
 
 
@@ -1186,24 +1113,20 @@ def _help_name() -> str:
     return str(name) if name else "Maki Guard"
 
 
-def _main_help_text(owner: bool = False) -> str:
-    categories, unique_cmds, total_secs = _help_category_data(owner=owner)
-    parts = [
-        f"{emojis.STAR}  <b>HELP &amp; COMMANDS · {html.escape(_help_name().upper())}</b>",
-        f"{emojis.STATS}  <i>{unique_cmds} ᴄᴏᴍᴍᴀɴᴅs · {total_secs} ᴍᴏᴅᴜʟᴇs</i>",
-    ]
-    for cat in categories:
-        cat_tag = emojis.tg_emoji(cat["icon_id"], cat["fallback"])
-        lines = [f"{cat_tag}  <b>{html.escape(cat['title'])}</b>"]
-        for mod_icon, mod_fb, mod_name, cmds in cat["rows"]:
-            m_tag = emojis.tg_emoji(mod_icon, mod_fb)
-            cmd_line = html.escape(" ".join(cmds))
-            lines.append(f"{m_tag} <b>{html.escape(mod_name)}:</b> <code>{cmd_line}</code>")
-        parts.append("<blockquote expandable>" + "\n".join(lines) + "</blockquote>")
-    parts.append(
-        f"{emojis.SEARCH}  <code>/help ban</code> ғᴏʀ ᴅᴇᴛᴀɪʟᴇᴅ ᴄᴏᴍᴍᴀɴᴅ ᴜsᴀɢᴇ &amp; ᴇxᴀᴍᴘʟᴇs."
+def _main_help_text() -> str:
+    total = sum(len(sec["cmds"]) for sec in HELP_SECTIONS.values())
+    return (
+        f"{emojis.STAR}  <b>HELP &amp; COMMANDS · {html.escape(_help_name().upper())}</b>\n"
+        f"{emojis.STATS}  <i>{total} ᴄᴏᴍᴍᴀɴᴅs ɪɴ {len(HELP_SECTIONS)} ᴍᴏᴅᴜʟᴇs</i>\n\n"
+        f"<blockquote expandable>"
+        f"{emojis.SPARKLES}  <b>ǫᴜɪᴄᴋ ᴛɪᴘs :</b>\n\n"
+        f"{emojis.LIGHTNING}  ʀᴇᴘʟʏ ᴛᴏ ᴀ ᴍᴇssᴀɢᴇ ᴡʜᴇɴ ᴜsɪɴɢ ᴀᴅᴍɪɴ ᴄᴏᴍᴍᴀɴᴅs.\n"
+        f"{emojis.GEAR}  <code>/</code>, <code>!</code> ᴀɴᴅ <code>?</code> ᴀʟʟ ᴡᴏʀᴋ.\n"
+        f"{emojis.SEARCH}  <code>/help ban</code> ᴊᴜᴍᴘs sᴛʀᴀɪɢʜᴛ ᴛᴏ ᴀ ᴄᴏᴍᴍᴀɴᴅ.\n"
+        f"{emojis.BELL}  ᴡʀɪᴛᴇ <code>@admin</code> ᴛᴏ ᴀʟᴇʀᴛ ᴀʟʟ ɢʀᴏᴜᴘ ᴀᴅᴍɪɴs."
+        f"</blockquote>\n\n"
+        f"{emojis.LEAF}  <b>ᴛᴀᴘ ᴀɴʏ ᴍᴏᴅᴜʟᴇ ʙᴇʟᴏᴡ ᴛᴏ ᴇxᴘʟᴏʀᴇ ᴄᴏᴍᴍᴀɴᴅs</b>"
     )
-    return "\n\n".join(parts)
 
 
 def _section_text(key: str, page=None) -> str:
@@ -1557,17 +1480,15 @@ async def help_command(_, m: types.Message) -> None:
                 )
             return
 
-        is_owner = _is_bot_owner(m.from_user)
-        categories, unique_cmds, total_secs = _help_category_data(owner=is_owner)
-        keyboard = _help_keyboard(owner=is_owner)
-        blocks = get_help_menu_blocks(unique_cmds, total_secs, owner=is_owner, categories=categories)
+        total = sum(len(sec["cmds"]) for sec in HELP_SECTIONS.values())
+        keyboard = _help_keyboard()
+        blocks = get_help_menu_blocks(total, len(HELP_SECTIONS), owner=_is_bot_owner(m.from_user))
         res = await send_rich_message(m.chat.id, blocks, reply_markup=keyboard)
         if not res.get("ok"):
             await m.reply_text(
-                _main_help_text(owner=is_owner),
+                _main_help_text(),
                 parse_mode=enums.ParseMode.HTML,
                 reply_markup=keyboard,
-                link_preview_options=_NO_PREVIEW,
             )
     except Exception:
         await m.reply_text(
@@ -1596,17 +1517,16 @@ async def _reopen_help(q: types.CallbackQuery) -> bool:
     if chat_id is None:
         return False
     try:
-        is_owner = _is_bot_owner(q.from_user)
-        categories, unique_cmds, total_secs = _help_category_data(owner=is_owner)
-        keyboard = _help_keyboard(owner=is_owner)
+        total = sum(len(sec["cmds"]) for sec in HELP_SECTIONS.values())
+        keyboard = _help_keyboard()
         from ghelp.rich_message import send_rich_message, get_help_menu_blocks
-        blocks = get_help_menu_blocks(unique_cmds, total_secs, owner=is_owner, categories=categories)
+        blocks = get_help_menu_blocks(total, len(HELP_SECTIONS), owner=_is_bot_owner(q.from_user))
         res = await send_rich_message(chat_id, blocks, reply_markup=keyboard)
         if res.get("ok"):
             return True
         await app.send_message(
             chat_id,
-            _main_help_text(owner=is_owner),
+            _main_help_text(),
             parse_mode=enums.ParseMode.HTML,
             reply_markup=keyboard,
             disable_web_page_preview=True,
@@ -1706,11 +1626,10 @@ async def help_callback(_, q: types.CallbackQuery) -> None:
         await _answer_help(q)
 
         if section == "main":
-            is_owner = _is_bot_owner(q.from_user)
-            categories, unique_cmds, total_secs = _help_category_data(owner=is_owner)
-            text, keyboard = _main_help_text(owner=is_owner), _help_keyboard(owner=is_owner)
+            total = sum(len(sec["cmds"]) for sec in HELP_SECTIONS.values())
+            text, keyboard = _main_help_text(), _help_keyboard()
             from ghelp.rich_message import edit_rich_message, get_help_menu_blocks
-            rich_blocks = get_help_menu_blocks(unique_cmds, total_secs, owner=is_owner, categories=categories)
+            rich_blocks = get_help_menu_blocks(total, len(HELP_SECTIONS), owner=_is_bot_owner(q.from_user))
             if getattr(message, "photo", None):
                 await _media_help_transition(q, text, keyboard, rich_blocks=rich_blocks)
                 return

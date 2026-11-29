@@ -156,7 +156,6 @@ SECTION_ICON_IDS: dict[str, str] = {
     "afk": EMOJI_IDS["clock"],
     "extras": EMOJI_IDS["sparkles"],
     "misc": EMOJI_IDS["star"],
-    "commands": EMOJI_IDS["search"],
     "settings": EMOJI_IDS["gear"],
     "connections": EMOJI_IDS["tag"],
     "disabling": EMOJI_IDS["mute_mic"],
@@ -165,5 +164,4 @@ SECTION_ICON_IDS: dict[str, str] = {
     "owner": EMOJI_IDS["crown"],
     "massowner": EMOJI_IDS["fire"],
     "modernfeatures": EMOJI_IDS["diamond"],
-    "more": EMOJI_IDS["more"],
 }
