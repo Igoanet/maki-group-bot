@@ -116,16 +116,19 @@ def actor_label(message: types.Message) -> str:
     return "<i>anonymous admin</i>"
 
 
+from ghelp import emojis  # noqa: E402
+
+
 def _optional_lines(*, reason: str = "", duration: str = "") -> list[str]:
     lines: list[str] = []
     if duration:
         lines.append(
-            f"<b>Duration:</b> "
+            f"{emojis.CLOCK}  <b>ᴅᴜʀᴀᴛɪᴏɴ :</b> "
             f"{_escaped_clip(duration, _MAX_DURATION_CHARS)}"
         )
     if reason:
         lines.append(
-            f"<b>Reason:</b> {_escaped_clip(reason, _MAX_FIELD_CHARS)}"
+            f"{emojis.SPARKLES}  <b>ʀᴇᴀsᴏɴ :</b> {_escaped_clip(reason, _MAX_FIELD_CHARS)}"
         )
     return lines
 
@@ -140,15 +143,14 @@ def action_text(
     detail: str = "",
 ) -> str:
     """Build the common success notice without interpolating raw user data."""
-    text = (
-        f"Done: <b>{html.escape(verb)}</b> {user_label(target)}.\n"
-        f"<b>By:</b> {actor_label(message)}"
-    )
-    lines = _optional_lines(reason=reason, duration=duration)
+    lines = [
+        f"{emojis.CHECK}  <b>{html.escape(verb)}</b> {user_label(target)}",
+        f"{emojis.USER}  <b>ʙʏ :</b> {actor_label(message)}",
+    ]
+    lines.extend(_optional_lines(reason=reason, duration=duration))
     if detail:
-        lines.append(_escaped_clip(detail, _MAX_FIELD_CHARS))
-    if lines:
-        text += "\n" + "\n".join(lines)
+        lines.append(f"{emojis.PIN}  {_escaped_clip(detail, _MAX_FIELD_CHARS)}")
+    text = "\n".join(lines)
     return text[:_MAX_MESSAGE_CHARS]
 
 
@@ -162,16 +164,14 @@ def failure_text(
     detail: str = "",
 ) -> str:
     """Build a truthful failed/partial-action notice."""
-    text = (
-        f"Warning: Could not <b>{html.escape(verb)}</b> "
-        f"{user_label(target)}.\n"
-        f"<b>By:</b> {actor_label(message)}"
-    )
-    lines = _optional_lines(reason=reason, duration=duration)
+    lines = [
+        f"{emojis.ALERT}  <b>ᴄᴏᴜʟᴅ ɴᴏᴛ {html.escape(verb.upper())}</b> {user_label(target)}",
+        f"{emojis.USER}  <b>ʙʏ :</b> {actor_label(message)}",
+    ]
+    lines.extend(_optional_lines(reason=reason, duration=duration))
     if detail:
-        lines.append(_escaped_clip(detail, _MAX_FIELD_CHARS))
-    if lines:
-        text += "\n" + "\n".join(lines)
+        lines.append(f"{emojis.PIN}  {_escaped_clip(detail, _MAX_FIELD_CHARS)}")
+    text = "\n".join(lines)
     return text[:_MAX_MESSAGE_CHARS]
 
 

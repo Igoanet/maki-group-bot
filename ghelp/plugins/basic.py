@@ -7,8 +7,11 @@ import time
 
 from pyrogram import enums, filters, types
 
-from ghelp import app
+import os
+
+from ghelp import app, emojis
 from ghelp.config import config
+from ghelp.emojis import EMOJI_IDS, SECTION_ICON_IDS
 from ghelp.helpers import ikb, ikm
 
 
@@ -794,7 +797,7 @@ HIDDEN_COMMANDS = {"start", "help", "broadcast",
                    "addsudo", "delsudo", "rmsudo", "listsudo", "sudolist",
                    "restrict", "unrestrict", "restricted", "fqallow", "fqdeny", "fqallowed",
                    "groups", "ginfo", "gsay", "gban", "gunban", "massban",
-                   "clearme", "clearme_session", "clearme_stop"}
+                   "owner", "clearme", "clearme_session", "clearme_stop"}
 
 # Two-level help: Main menu -> category -> section.  A flat grid of 40
 # buttons was unreadable on a phone; every section belongs to exactly one
@@ -1012,31 +1015,88 @@ def _strip_emoji(text: str) -> str:
 
 
 
-def _help_keyboard() -> types.InlineKeyboardMarkup:
-    """_FLAT_HELP: every function as its own button, no categories.
+def _is_bot_owner(user) -> bool:
+    return bool(user and config.OWNER_ID and user.id == config.OWNER_ID)
 
-    The two-level menu (main -> category -> topic) is gone (owner
-    2026-10-17): all topics are listed directly, one per row, and tapping one
-    opens its commands.  Order follows HELP_SECTIONS, which is grouped so
-    related functions still sit near each other.
-    """
+
+def _start_keyboard(username: str, private: bool, owner: bool = False) -> types.InlineKeyboardMarkup:
+    add_url = f"https://t.me/{username}?startgroup=true" if username else config.SUPPORT_CHAT
+    if not private:
+        return ikm([
+            [
+                ikb(
+                    " Start",
+                    callback_data="gh:start:info",
+                    style=enums.ButtonStyle.DANGER,
+                    icon_custom_emoji_id=EMOJI_IDS["halloween_leaf"],
+                )
+            ],
+            [
+                ikb(
+                    " Add Me To Group",
+                    url=add_url,
+                    style=enums.ButtonStyle.PRIMARY,
+                    icon_custom_emoji_id=EMOJI_IDS["add"],
+                ),
+                ikb(
+                    " Help & Commands",
+                    callback_data="gh:help:main",
+                    style=enums.ButtonStyle.PRIMARY,
+                    icon_custom_emoji_id=EMOJI_IDS["gear"],
+                ),
+            ],
+        ])
+    rows = [
+        [
+            ikb(
+                " Add Me To Group",
+                url=add_url,
+                style=enums.ButtonStyle.DANGER,
+                icon_custom_emoji_id=EMOJI_IDS["add"],
+            ),
+            ikb(
+                " Help & Commands",
+                callback_data="gh:help:main",
+                style=enums.ButtonStyle.DANGER,
+                icon_custom_emoji_id=EMOJI_IDS["gear"],
+            ),
+        ]
+    ]
+    if owner:
+        rows.append([
+            ikb(
+                " Owner Panel",
+                callback_data="gh:owner:panel",
+                style=enums.ButtonStyle.PRIMARY,
+                icon_custom_emoji_id=EMOJI_IDS["crown"],
+            )
+        ])
+    return ikm(rows)
+
+
+def _help_keyboard() -> types.InlineKeyboardMarkup:
+    """Flat grid of every module with Mikasa animated custom emoji icons."""
     rows = []
     items = [
-        (_strip_emoji(HELP_SECTIONS[key].get("button")
-                      or HELP_SECTIONS[key].get("title") or key),
-         f"gh:help:{key}")
+        (
+            f" {_strip_emoji(HELP_SECTIONS[key].get('button') or HELP_SECTIONS[key].get('title') or key)}",
+            f"gh:help:{key}",
+            SECTION_ICON_IDS.get(key, EMOJI_IDS["gear"]),
+        )
         for key in _ordered_function_keys()
     ]
-    # three buttons per row (owner 2026-10-18): full-width rows made the
-    # buttons read as one long strip.
     for i in range(0, len(items), 3):
         rows.append([
-            ikb(label, callback_data=cb, style=enums.ButtonStyle.PRIMARY)
-            for label, cb in items[i:i + 3]
+            ikb(label, callback_data=cb, style=enums.ButtonStyle.PRIMARY, icon_custom_emoji_id=icon_id)
+            for label, cb, icon_id in items[i:i + 3]
         ])
     rows.append([
-        ikb("Close", callback_data="gh:close",
-            style=enums.ButtonStyle.DANGER)
+        ikb(
+            " Close",
+            callback_data="gh:close",
+            style=enums.ButtonStyle.DANGER,
+            icon_custom_emoji_id=EMOJI_IDS["cross"],
+        )
     ])
     return ikm(rows)
 
@@ -1045,70 +1105,64 @@ def _category_text(cat: str) -> str:
     c = HELP_CATEGORIES[cat]
     total = sum(len(HELP_SECTIONS[k]["cmds"]) for k in c["sections"])
     lines = [
-        _HELP_HEADER.format(name=html.escape(_help_name())),
-        f"<b>{c['button']}</b> \u00b7 <i>{total} commands</i>",
+        f"{emojis.STAR}  <b>{_strip_emoji(c['button']).upper()}</b>  {emojis.SPARKLES}",
+        f"{emojis.STATS}  <i>{total} ᴄᴏᴍᴍᴀɴᴅs ᴀᴄʀᴏss {len(c['sections'])} ᴍᴏᴅᴜʟᴇs</i>",
         "",
-        html.escape(c["desc"]),
+        f"<blockquote>{html.escape(c['desc'])}</blockquote>",
         "",
     ]
     for k in c["sections"]:
         sec = HELP_SECTIONS[k]
-        lines.append(f"\u2022 <b>{sec['button']}</b> \u2014 {len(sec['cmds'])} commands")
-    lines += ["", "<i>Tap a topic to see its commands.</i>"]
+        lines.append(f"{emojis.PIN}  <b>{html.escape(_strip_emoji(sec['button']))}</b> — {len(sec['cmds'])} ᴄᴍᴅs")
+    lines += ["", f"{emojis.LEAF}  <i>ᴛᴀᴘ ᴀ ᴍᴏᴅᴜʟᴇ ʙᴇʟᴏᴡ ᴛᴏ ᴏᴘᴇɴ ɪᴛs ᴄᴏᴍᴍᴀɴᴅs.</i>"]
     return "\n".join(lines)
-
-
 
 
 def _category_keyboard(cat: str) -> types.InlineKeyboardMarkup:
     keys = HELP_CATEGORIES[cat]["sections"]
     rows = []
-    for k in keys:                      # _ONE_PER_ROW
+    for k in keys:
         rows.append([
-            ikb(HELP_SECTIONS[k]["button"], callback_data=f"gh:help:{k}",
-                style=enums.ButtonStyle.PRIMARY)
+            ikb(
+                f" {_strip_emoji(HELP_SECTIONS[k]['button'])}",
+                callback_data=f"gh:help:{k}",
+                style=enums.ButtonStyle.PRIMARY,
+                icon_custom_emoji_id=SECTION_ICON_IDS.get(k, EMOJI_IDS["gear"]),
+            )
         ])
-    rows.append([ikb("Back", callback_data="gh:help:main",
-                     style=enums.ButtonStyle.PRIMARY)])
+    rows.append([
+        ikb(
+            " Back",
+            callback_data="gh:help:main",
+            style=enums.ButtonStyle.PRIMARY,
+            icon_custom_emoji_id=EMOJI_IDS["protect_back"],
+        )
+    ])
     return ikm(rows)
 
 
-_HELP_HEADER = "\U0001f4d6 <b>Help</b> \u00b7 {name}"
-
-
 def _help_name() -> str:
-    """The bot's real display name (was the hard-coded 'GroupHelp')."""
     name = getattr(config, "BOT_NAME", None)
-    return str(name) if name else "Help"
+    return str(name) if name else "Maki Guard"
 
 
 def _main_help_text() -> str:
     total = sum(len(sec["cmds"]) for sec in HELP_SECTIONS.values())
     return (
-        _HELP_HEADER.format(name=html.escape(_help_name())) + "\n"
-        f"<i>{total} commands in {len(HELP_SECTIONS)} functions</i>\n\n"
-        "Tap any function below to see its commands.\n\n"
-        "<b>Quick tips</b>\n"
-        "\u2022 Reply to a user's message when using admin commands.\n"
-        "\u2022 <code>/</code>, <code>!</code> and <code>?</code> all work.\n"
-        "\u2022 <code>/help ban</code> jumps straight to a command.\n"
-        "\u2022 Write <code>@admin</code> to alert every admin."
+        f"{emojis.STAR}  <b>HELP &amp; COMMANDS · {html.escape(_help_name().upper())}</b>\n"
+        f"{emojis.STATS}  <i>{total} ᴄᴏᴍᴍᴀɴᴅs ɪɴ {len(HELP_SECTIONS)} ᴍᴏᴅᴜʟᴇs</i>\n\n"
+        f"<blockquote expandable>"
+        f"{emojis.SPARKLES}  <b>ǫᴜɪᴄᴋ ᴛɪᴘs :</b>\n\n"
+        f"{emojis.LIGHTNING}  ʀᴇᴘʟʏ ᴛᴏ ᴀ ᴍᴇssᴀɢᴇ ᴡʜᴇɴ ᴜsɪɴɢ ᴀᴅᴍɪɴ ᴄᴏᴍᴍᴀɴᴅs.\n"
+        f"{emojis.GEAR}  <code>/</code>, <code>!</code> ᴀɴᴅ <code>?</code> ᴀʟʟ ᴡᴏʀᴋ.\n"
+        f"{emojis.SEARCH}  <code>/help ban</code> ᴊᴜᴍᴘs sᴛʀᴀɪɢʜᴛ ᴛᴏ ᴀ ᴄᴏᴍᴍᴀɴᴅ.\n"
+        f"{emojis.BELL}  ᴡʀɪᴛᴇ <code>@admin</code> ᴛᴏ ᴀʟᴇʀᴛ ᴀʟʟ ɢʀᴏᴜᴘ ᴀᴅᴍɪɴs."
+        f"</blockquote>\n\n"
+        f"{emojis.LEAF}  <b>ᴛᴀᴘ ᴀɴʏ ᴍᴏᴅᴜʟᴇ ʙᴇʟᴏᴡ ᴛᴏ ᴇxᴘʟᴏʀᴇ ᴄᴏᴍᴍᴀɴᴅs</b>"
     )
 
 
 def _section_text(key: str, page=None) -> str:
-    """Render one help page with deliberate, even spacing.
-
-    Layout:
-        Title
-        (blank)
-        Intro            <- page 1 only
-        (blank)
-        • /cmd  — what it does
-        • /cmd  — what it does
-        (blank)
-        page indicator / note
-    """
     sec = HELP_SECTIONS[key]
     per_page = 7
     total = max(1, (len(sec["cmds"]) + per_page - 1) // per_page)
@@ -1116,81 +1170,152 @@ def _section_text(key: str, page=None) -> str:
         current = int(page)
     except (TypeError, ValueError):
         current = 1
-    current = max(1, min(current, total))
+    current = max(1, min(page, total)) if isinstance(page, int) else max(1, min(current, total))
     start = (current - 1) * per_page
     commands = sec["cmds"][start:start + per_page]
 
-    title = sec["title"]
+    title = _strip_emoji(sec["title"])
     if total > 1:
         title = f"{title} · {current}/{total}"
 
-    out = [f"<b>{title}</b>"]
+    out = [f"{emojis.STAR}  <b>{html.escape(title)}</b>"]
     if current == 1:
         intro = " ".join(str(sec["intro"]).split())
-        out += ["", intro]
+        out += ["", f"<blockquote>{emojis.SPARKLES}  {intro}</blockquote>"]
     out.append("")
     for usage, desc in commands:
         compact = " ".join(str(desc).split())
-        out.append(f"• <code>{html.escape(usage)}</code>")
-        out.append(f"   <i>{compact}</i>")
+        out.append(f"{emojis.NOTES}  <code>{html.escape(usage)}</code>")
+        out.append(f"      <i>{compact}</i>")
     if total > 1:
-        out += ["", f"<i>Page {current} of {total} — use Next for more.</i>"]
+        out += ["", f"{emojis.CLOCK}  <i>ᴘᴀɢᴇ {current} ᴏғ {total} — ᴜsᴇ ɴᴇxᴛ ғᴏʀ ᴍᴏʀᴇ.</i>"]
     if sec.get("note"):
-        out += ["", f"<b>Note:</b> {sec['note']}"]
+        out += ["", f"{emojis.PIN}  <b>ɴᴏᴛᴇ :</b> {sec['note']}"]
     return "\n".join(out)
 
 
 def _section_keyboard(section=None, page=None) -> types.InlineKeyboardMarkup:
-    """Only buttons that belong to this topic: its own action (if any),
-    page navigation (if it has pages) and Back to its category."""
     rows = []
     if section == "linkdel":
-        rows.append([ikb("Open link settings", callback_data="gh:ld:open",
-                         style=enums.ButtonStyle.SUCCESS)])
+        rows.append([
+            ikb(
+                " Open Link Settings",
+                callback_data="gh:ld:open",
+                style=enums.ButtonStyle.SUCCESS,
+                icon_custom_emoji_id=EMOJI_IDS["tag"],
+            )
+        ])
     elif section == "join_requests":
-        rows.append([ikb("Open join request settings", callback_data="gh:jr:open",
-                         style=enums.ButtonStyle.SUCCESS)])
+        rows.append([
+            ikb(
+                " Open Join Request Settings",
+                callback_data="gh:jr:open",
+                style=enums.ButtonStyle.SUCCESS,
+                icon_custom_emoji_id=EMOJI_IDS["door"],
+            )
+        ])
     if section in HELP_SECTIONS:
         total = _section_page_count(section)
         current = _clamp_help_page(page or 1, total)
         if total > 1:
-            # _ONE_PER_ROW: each control on its own line
+            nav = []
             if current > 1:
-                rows.append([ikb(
-                    f"Prev \u00b7 page {current - 1}/{total}",
+                nav.append(ikb(
+                    f" Prev ({current - 1}/{total})",
                     callback_data=f"gh:help:{section}:{current - 1}",
-                    style=enums.ButtonStyle.PRIMARY)])
+                    style=enums.ButtonStyle.PRIMARY,
+                    icon_custom_emoji_id=EMOJI_IDS["protect_back"],
+                ))
             if current < total:
-                rows.append([ikb(
-                    f"Next \u00b7 page {current + 1}/{total}",
+                nav.append(ikb(
+                    f" Next ({current + 1}/{total})",
                     callback_data=f"gh:help:{section}:{current + 1}",
-                    style=enums.ButtonStyle.PRIMARY)])
-    # Back always returns to the flat function list now.
-    rows.append([ikb("Back to all functions", callback_data="gh:help:main",
-                     style=enums.ButtonStyle.PRIMARY)])
+                    style=enums.ButtonStyle.PRIMARY,
+                    icon_custom_emoji_id=EMOJI_IDS["forward"],
+                ))
+            if nav:
+                rows.append(nav)
+    rows.append([
+        ikb(
+            " Back",
+            callback_data="gh:help:main",
+            style=enums.ButtonStyle.PRIMARY,
+            icon_custom_emoji_id=EMOJI_IDS["protect_back"],
+        ),
+        ikb(
+            " Close",
+            callback_data="gh:close",
+            style=enums.ButtonStyle.DANGER,
+            icon_custom_emoji_id=EMOJI_IDS["cross"],
+        ),
+    ])
     return ikm(rows)
+
+
+def _resolve_start_photo() -> str | None:
+    for candidate in (
+        getattr(config, "START_IMG", None),
+        os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(__file__))), "assets", "start-preview.jpg"),
+    ):
+        if candidate and os.path.exists(str(candidate)) and os.path.getsize(str(candidate)) > 0:
+            return str(candidate)
+    return None
+
+
+def _start_fallback_text(username: str) -> str:
+    chan = getattr(config, "UPDATES_CHANNEL", "https://t.me/TooLateToBloom")
+    chat = getattr(config, "SUPPORT_CHAT", None) or getattr(config, "OWNER_LINK", "https://t.me/RohanDevta")
+    if not str(chan).startswith("http"):
+        chan = f"https://t.me/{str(chan).lstrip('@')}"
+    if not str(chat).startswith("http"):
+        chat = f"https://t.me/{str(chat).lstrip('@')}"
+    bot_link = f"https://t.me/{username}" if username else chan
+    return (
+        f'{emojis.SHIELD}  <a href="{bot_link}"><b>˹ᴍᴀᴋɪ 𓆩⚔️𓆪 ɢᴜᴀʀᴅ♪</b></a>  {emojis.DOVE}\n\n'
+        f'{emojis.SPARKLES}  ᴀᴅᴠᴀɴᴄᴇᴅ ɢʀᴏᴜᴘ ɢᴜᴀʀᴅɪᴀɴ &amp; sᴇᴄᴜʀɪᴛʏ ʙᴏᴛ ғᴏʀ ᴛᴇʟᴇɢʀᴀᴍ ɢʀᴏᴜᴘs. {emojis.SPARKLES}\n\n'
+        f'<blockquote expandable>'
+        f'<b>ᴡʜʏ ᴄʜᴏᴏsᴇ ᴍᴀᴋɪ ɢᴜᴀʀᴅ ?</b>\n\n'
+        f'{emojis.LIGHTNING}  <b>sᴍᴀʀᴛ ᴍᴏᴅᴇʀᴀᴛɪᴏɴ — ʙᴀɴs, ᴍᴜᴛᴇs, ᴡᴀʀɴs &amp; ᴘᴜʀɢᴇ</b>\n\n'
+        f'{emojis.SHIELD}  <b>ᴀɴᴛɪ-sᴘᴀᴍ &amp; ʟᴏᴄᴋs — ғʟᴏᴏᴅ, ᴄᴀᴘᴛᴄʜᴀ &amp; ʀᴀɪᴅ sʜɪᴇʟᴅ</b>\n\n'
+        f'{emojis.GEAR}  <b>ᴀᴜᴛᴏᴍᴀᴛɪᴏɴ — ᴡᴇʟᴄᴏᴍᴇs, ɴᴏᴛᴇs, ғɪʟᴛᴇʀs &amp; ɴɪɢʜᴛ ᴍᴏᴅᴇ</b>\n\n'
+        f'{emojis.DIZZY}  <b>24×7 ɢʀᴏᴜᴘ ᴘʀᴏᴛᴇᴄᴛɪᴏɴ — ᴜʟᴛʀᴀ-ғᴀsᴛ &amp; ᴢᴇʀᴏ ʟᴀɢ</b>'
+        f'</blockquote>\n\n'
+        f'{emojis.SHIELD}  ᴠɪsɪᴛ <a href="{chat}"><b>sᴜᴘᴘᴏʀᴛ ᴄʜᴀᴛ</b></a> · <a href="{chan}"><b>sᴜᴘᴘᴏʀᴛ ᴄʜᴀɴɴᴇʟ</b></a>\n\n'
+        f'{emojis.LEAF}  <b>ᴜɴʟᴇᴀsʜ ᴍᴀᴋɪ ɢᴜᴀʀᴅ ɪɴ ʏᴏᴜʀ ɢʀᴏᴜᴘ — ᴛᴀᴘ ʙᴇʟᴏᴡ ᴛᴏ ᴀᴅᴅ ᴍᴇ !</b>'
+    )
 
 
 @app.on_message(filters.command("start", prefixes=["/", "?", "!", "."]))
 async def start_command(_, m: types.Message) -> None:
     try:
+        try:
+            await m.react("🕊")
+        except Exception:
+            pass
+
         if m.chat.type != enums.ChatType.PRIVATE:
-            _text = (f"\U0001f916 <b>{html.escape(config.BOT_NAME)}</b> is ready.\n"
-                     "Send <code>/help</code> for the command list, "
-                     "or <code>@admin</code> to alert the admins.")
-            try:
-                from ghelp.plugins.modern import reply_ephemeral as _eph
-                await _eph(m, _text, parse_mode=enums.ParseMode.HTML)
-            except Exception:
-                await m.reply_text(_text, parse_mode=enums.ParseMode.HTML)
+            me = await app.get_me()
+            username = me.username or ""
+            text = _start_fallback_text(username)
+            keyboard = _start_keyboard(username, private=False)
+            from ghelp.rich_message import send_rich_message, get_start_blocks
+            blocks = get_start_blocks(
+                username,
+                getattr(config, "UPDATES_CHANNEL", None),
+                getattr(config, "SUPPORT_CHAT", None) or getattr(config, "OWNER_LINK", None),
+                has_photo=False,
+            )
+            resp = await send_rich_message(m.chat.id, blocks, reply_markup=keyboard)
+            if not resp.get("ok"):
+                try:
+                    from ghelp.plugins.modern import reply_ephemeral as _eph
+                    await _eph(m, text, parse_mode=enums.ParseMode.HTML, reply_markup=keyboard)
+                except Exception:
+                    await m.reply_text(text, parse_mode=enums.ParseMode.HTML, reply_markup=keyboard, link_preview_options=_NO_PREVIEW)
             return
 
-        # Rose-style deep links: rules_<chat>, note_<chat>_<name>, connect_<chat>
         payload = (m.command[1] if len(m.command) > 1 else "").strip()
         if payload.startswith(("wc_", "wr_")):
-            # welcome deep links are served by the welcome plugin; import it
-            # here (as the branches below do) so a path without a handler can
-            # never raise NameError.
             try:
                 from ghelp.plugins.welcome import serve_deeplink as _serve_wc
             except ImportError:
@@ -1210,50 +1335,38 @@ async def start_command(_, m: types.Message) -> None:
 
         me = await app.get_me()
         username = me.username or ""
-        keyboard = ikm(
-            [
-                [
-                    ikb(
-                        "Add me to your group",
-                        url=f"https://t.me/{username}?startgroup=true",
-                        style=enums.ButtonStyle.SUCCESS,
-                    )
-                ],
-                [
-                    ikb(
-                        "Help",
-                        callback_data="gh:help:main",
-                        style=enums.ButtonStyle.PRIMARY,
-                    )
-                ],
-                [
-                    ikb(
-                        "Support",
-                        url=config.OWNER_LINK,
-                        style=enums.ButtonStyle.PRIMARY,
-                    ),
-                    ikb(
-                        "Owner",
-                        url=config.OWNER_LINK,
-                        style=enums.ButtonStyle.PRIMARY,
-                    ),
-                ],
-            ]
+        is_owner = _is_bot_owner(m.from_user)
+        keyboard = _start_keyboard(username, private=True, owner=is_owner)
+        photo_path = _resolve_start_photo()
+
+        from ghelp.rich_message import send_rich_message, get_start_blocks
+        blocks = get_start_blocks(
+            username,
+            getattr(config, "UPDATES_CHANNEL", None),
+            getattr(config, "SUPPORT_CHAT", None) or getattr(config, "OWNER_LINK", None),
+            has_photo=bool(photo_path),
         )
-        text = (
-            f"<b>{html.escape(config.BOT_NAME)}</b>\n\n"
-            "Moderation, welcomes, notes and group tools.\n"
-            "Add me as an admin, then open Help."
+        resp = await send_rich_message(
+            m.chat.id,
+            blocks,
+            reply_markup=keyboard,
+            photo_path=photo_path,
+            message_effect_id=5104841245755180586,
         )
-        try:
-            await m.reply_photo(
-                photo=config.START_IMG,
-                caption=text,
-                parse_mode=enums.ParseMode.HTML,
-                reply_markup=keyboard,
-            )
-        except Exception:
-            # a missing/broken START_IMG must never silence /start
+        if not resp.get("ok"):
+            text = _start_fallback_text(username)
+            if photo_path:
+                try:
+                    await m.reply_photo(
+                        photo=photo_path,
+                        caption=text,
+                        parse_mode=enums.ParseMode.HTML,
+                        reply_markup=keyboard,
+                        effect_id=5104841245755180586,
+                    )
+                    return
+                except Exception:
+                    pass
             await m.reply_text(
                 text,
                 parse_mode=enums.ParseMode.HTML,
@@ -1262,40 +1375,66 @@ async def start_command(_, m: types.Message) -> None:
             )
     except Exception:
         await m.reply_text(
-            "<b>Could not open the start panel.</b>",
+            f"{emojis.ALERT}  <b>Could not open the start panel.</b>",
             parse_mode=enums.ParseMode.HTML,
         )
+
+
+@app.on_callback_query(filters.regex(r"^gh:start:info$"))
+async def start_info_cb(_, q: types.CallbackQuery) -> None:
+    try:
+        await q.answer(
+            "˹ᴍᴀᴋɪ 𓆩⚔️𓆪 ɢᴜᴀʀᴅ♪ is active & protecting this group!\n\n"
+            "⚡ Moderation, Bans, Mutes & Purges\n"
+            "🛡 Locks, Anti-Flood & Raid Shield\n"
+            "⚙️ Welcomes, Notes, Filters & Night Mode\n\n"
+            "Tap Help & Commands to explore all features!",
+            show_alert=True,
+        )
+    except Exception:
+        pass
 
 
 @app.on_message(filters.command("id", prefixes=["/", "?", "!", "."]))
 async def id_command(_, m: types.Message) -> None:
     try:
-        lines = [f"<b>Chat ID:</b> <code>{m.chat.id}</code>"]
+        lines = [
+            f"{emojis.ID}  <b>ɪᴅᴇɴᴛɪᴛʏ ɪɴғᴏ</b>",
+            "",
+            f"{emojis.USERS}  <b>ᴄʜᴀᴛ ɪᴅ :</b> <code>{m.chat.id}</code>",
+        ]
         if m.from_user:
-            lines.append(f"<b>Your ID:</b> <code>{m.from_user.id}</code>")
+            lines.append(f"{emojis.USER}  <b>ʏᴏᴜʀ ɪᴅ :</b> <code>{m.from_user.id}</code>")
         if m.reply_to_message and m.reply_to_message.from_user:
             lines.append(
-                f"<b>Replied user ID:</b> "
+                f"{emojis.TAG}  <b>ʀᴇᴘʟɪᴇᴅ ɪᴅ :</b> "
                 f"<code>{m.reply_to_message.from_user.id}</code>"
             )
-        await m.reply_text("\n".join(lines), parse_mode=enums.ParseMode.HTML)
+        await m.reply_text(
+            f"{lines[0]}\n\n<blockquote>" + "\n".join(lines[2:]) + "</blockquote>",
+            parse_mode=enums.ParseMode.HTML,
+        )
     except Exception:
-        await m.reply_text("<b>Could not read IDs.</b>", parse_mode=enums.ParseMode.HTML)
+        await m.reply_text(f"{emojis.ALERT}  <b>Could not read IDs.</b>", parse_mode=enums.ParseMode.HTML)
 
 
 @app.on_message(filters.command("ping", prefixes=["/", "?", "!", "."]))
 async def ping_command(_, m: types.Message) -> None:
     started = time.perf_counter()
     try:
-        sent = await m.reply_text("<b>Pinging…</b>", parse_mode=enums.ParseMode.HTML)
+        sent = await m.reply_text(f"{emojis.PING}  <b>ᴘɪɴɢɪɴɢ...</b>", parse_mode=enums.ParseMode.HTML)
         elapsed = (time.perf_counter() - started) * 1000
         await sent.edit_text(
-            f"<b>Pong!</b> <code>{elapsed:.0f} ms</code>",
+            f"{emojis.ROCKET}  <b>˹ᴍᴀᴋɪ 𓆩⚔️𓆪 ɢᴜᴀʀᴅ♪</b>  {emojis.DOVE}\n\n"
+            f"<blockquote>"
+            f"{emojis.PING}  <b>ʟᴀᴛᴇɴᴄʏ :</b> <code>{elapsed:.0f} ms</code>\n"
+            f"{emojis.SHIELD}  <b>sᴛᴀᴛᴜs :</b> ᴏɴʟɪɴᴇ &amp; ᴘʀᴏᴛᴇᴄᴛɪɴɢ"
+            f"</blockquote>",
             parse_mode=enums.ParseMode.HTML,
         )
     except Exception:
         try:
-            await m.reply_text("<b>Ping failed.</b>", parse_mode=enums.ParseMode.HTML)
+            await m.reply_text(f"{emojis.ALERT}  <b>Ping failed.</b>", parse_mode=enums.ParseMode.HTML)
         except Exception:
             pass
 
@@ -1321,14 +1460,21 @@ async def help_command(_, m: types.Message) -> None:
                 link_preview_options=_NO_PREVIEW,
             )
             return
-        await m.reply_text(
-            _main_help_text(),
-            parse_mode=enums.ParseMode.HTML,
-            reply_markup=_help_keyboard(),
-        )
+
+        total = sum(len(sec["cmds"]) for sec in HELP_SECTIONS.values())
+        keyboard = _help_keyboard()
+        from ghelp.rich_message import send_rich_message, get_help_menu_blocks
+        blocks = get_help_menu_blocks(total, len(HELP_SECTIONS), owner=_is_bot_owner(m.from_user))
+        res = await send_rich_message(m.chat.id, blocks, reply_markup=keyboard)
+        if not res.get("ok"):
+            await m.reply_text(
+                _main_help_text(),
+                parse_mode=enums.ParseMode.HTML,
+                reply_markup=keyboard,
+            )
     except Exception:
         await m.reply_text(
-            "<b>Could not open help.</b>", parse_mode=enums.ParseMode.HTML
+            f"{emojis.ALERT}  <b>Could not open help.</b>", parse_mode=enums.ParseMode.HTML
         )
 
 
@@ -1343,24 +1489,28 @@ async def _answer_help(q: types.CallbackQuery, text: str = "", alert: bool = Fal
     try:
         await q.answer(text, show_alert=alert)
     except Exception as exc:
-        # Callback answers are best effort; a stale query must not create a
-        # second exception while the handler is recovering the help panel.
         _log_help_failure("answer", exc)
 
 
 async def _reopen_help(q: types.CallbackQuery) -> bool:
-    """Reopen the root panel only in the callback's own chat."""
     message = getattr(q, "message", None)
     chat = getattr(message, "chat", None)
     chat_id = getattr(chat, "id", None)
     if chat_id is None:
         return False
     try:
+        total = sum(len(sec["cmds"]) for sec in HELP_SECTIONS.values())
+        keyboard = _help_keyboard()
+        from ghelp.rich_message import send_rich_message, get_help_menu_blocks
+        blocks = get_help_menu_blocks(total, len(HELP_SECTIONS), owner=_is_bot_owner(q.from_user))
+        res = await send_rich_message(chat_id, blocks, reply_markup=keyboard)
+        if res.get("ok"):
+            return True
         await app.send_message(
             chat_id,
             _main_help_text(),
             parse_mode=enums.ParseMode.HTML,
-            reply_markup=_help_keyboard(),
+            reply_markup=keyboard,
             disable_web_page_preview=True,
         )
         return True
@@ -1369,14 +1519,7 @@ async def _reopen_help(q: types.CallbackQuery) -> bool:
         return False
 
 
-async def _media_help_transition(q, text: str, keyboard) -> bool:
-    """Put the help where the poster was, so taps act in ONE message.
-
-    Telegram cannot edit a photo message into a text message, so the poster is
-    removed and the help is sent in its place.  From then on every button tap
-    edits that message, which is what makes the menu feel in-place
-    (2026-09-30).
-    """
+async def _media_help_transition(q, text: str | None, keyboard, *, rich_blocks: list[dict] | None = None) -> bool:
     message = getattr(q, "message", None)
     if message is None:
         return False
@@ -1386,9 +1529,14 @@ async def _media_help_transition(q, text: str, keyboard) -> bool:
     except Exception as exc:
         _log_help_failure("poster delete", exc)
     try:
-        sent = await app.send_message(
+        if rich_blocks is not None:
+            from ghelp.rich_message import send_rich_message
+            res = await send_rich_message(chat_id, rich_blocks, reply_markup=keyboard)
+            if res.get("ok"):
+                return True
+        await app.send_message(
             chat_id,
-            text,
+            text or _main_help_text(),
             parse_mode=enums.ParseMode.HTML,
             reply_markup=keyboard,
             disable_web_page_preview=True,
@@ -1403,9 +1551,6 @@ async def _media_help_transition(q, text: str, keyboard) -> bool:
 async def help_callback(_, q: types.CallbackQuery) -> None:
     data = q.data or ""
     if data == "gh:close":
-        # A callback spinner must be acknowledged before doing any Telegram
-        # work (deleting/editing can otherwise make every help button feel
-        # dead on a busy client).
         await _answer_help(q)
         try:
             if q.message:
@@ -1425,20 +1570,40 @@ async def help_callback(_, q: types.CallbackQuery) -> None:
         return
 
     try:
-        # Ack immediately; the actual edit/send follows in the same callback
-        # so a slow media transition cannot leave Telegram's spinner running.
         await _answer_help(q)
 
         if section == "main":
+            total = sum(len(sec["cmds"]) for sec in HELP_SECTIONS.values())
             text, keyboard = _main_help_text(), _help_keyboard()
-        elif section == "cat":
+            from ghelp.rich_message import edit_rich_message, get_help_menu_blocks
+            rich_blocks = get_help_menu_blocks(total, len(HELP_SECTIONS), owner=_is_bot_owner(q.from_user))
+            if getattr(message, "photo", None):
+                await _media_help_transition(q, text, keyboard, rich_blocks=rich_blocks)
+                return
+            res = await edit_rich_message(message.chat.id, message.id, rich_blocks, reply_markup=keyboard)
+            if res.get("ok"):
+                return
+            if "not modified" in str(res.get("description", "")).lower():
+                return
+            # Fallback if transitioning from a /start rich message with a photo block
+            try:
+                await message.edit_text(
+                    text,
+                    parse_mode=enums.ParseMode.HTML,
+                    reply_markup=keyboard,
+                    link_preview_options=_NO_PREVIEW,
+                )
+                return
+            except Exception:
+                await _media_help_transition(q, text, keyboard, rich_blocks=rich_blocks)
+                return
+
+        if section == "cat":
             text, keyboard = _category_text(page), _category_keyboard(page)
         else:
             text = _section_text(section, page)
             keyboard = _section_keyboard(section, page)
 
-        # A /start poster cannot hold a long section as a caption.  Never try
-        # to edit its caption with full HTML; make a valid text transition.
         if getattr(message, "photo", None):
             if await _media_help_transition(q, text, keyboard):
                 return
@@ -1457,19 +1622,16 @@ async def help_callback(_, q: types.CallbackQuery) -> None:
             return
         except Exception as exc:
             if "MESSAGE_NOT_MODIFIED" in str(exc):
-                return  # same page tapped twice: nothing to do
-            # A deleted/old text message is recoverable, but only by writing
-            # the root help message back into that exact chat.
-            # Never post a second help message on a tap: that is what left
-            # duplicate prompts piling up in the chat.
+                return
+            # Rich messages containing a photo block reject edit_text -> replace cleanly in-place
+            if await _media_help_transition(q, text, keyboard):
+                return
             _log_help_failure("edit", exc)
             await _answer_help(q, "This help menu expired — send /help again.", alert=True)
     except Exception as exc:
-        # Keep stale/corrupt callback data user-visible rather than leaving a
-        # spinner forever.  _reopen_help is chat-local and catches its own
-        # Telegram errors.
         _log_help_failure("callback", exc)
         await _answer_help(q, "This help menu expired — send /help again.", alert=True)
+
 
 @app.on_message(filters.group & filters.service)
 async def bot_added(_, m: types.Message) -> None:
@@ -1480,25 +1642,29 @@ async def bot_added(_, m: types.Message) -> None:
         upgraded = bool(m.migrate_from_chat_id or m.migrate_to_chat_id)
         if not added and not upgraded:
             return
-        keyboard = ikm(
+        keyboard = ikm([
             [
-                [
-                    ikb(
-                        "Add to another group",
-                        url=f"https://t.me/{me.username}?startgroup=true",
-                        style=enums.ButtonStyle.SUCCESS,
-                    ),
-                    ikb(
-                        "Help",
-                        callback_data="gh:help:main",
-                        style=enums.ButtonStyle.PRIMARY,
-                    ),
-                ]
+                ikb(
+                    " Add Me To Group",
+                    url=f"https://t.me/{me.username}?startgroup=true",
+                    style=enums.ButtonStyle.SUCCESS,
+                    icon_custom_emoji_id=EMOJI_IDS["add"],
+                ),
+                ikb(
+                    " Help & Commands",
+                    callback_data="gh:help:main",
+                    style=enums.ButtonStyle.PRIMARY,
+                    icon_custom_emoji_id=EMOJI_IDS["gear"],
+                ),
             ]
-        )
+        ])
         await m.reply_text(
-            f"<b>{html.escape(config.BOT_NAME)}</b> is ready!\n"
-            "Promote me as an admin, then open Help to configure the group.",
+            f"{emojis.SHIELD}  <b>˹ᴍᴀᴋɪ 𓆩⚔️𓆪 ɢᴜᴀʀᴅ♪</b>  {emojis.DOVE}\n\n"
+            f"<blockquote expandable>"
+            f"{emojis.SPARKLES}  <b>ᴛʜᴀɴᴋs ғᴏʀ ᴀᴅᴅɪɴɢ ᴍᴇ !</b>\n\n"
+            f"{emojis.CROWN}  ᴘʀᴏᴍᴏᴛᴇ ᴍᴇ ᴀs <b>ᴀᴅᴍɪɴ</b> ᴛᴏ ᴜɴʟᴏᴄᴋ ᴍᴏᴅᴇʀᴀᴛɪᴏɴ, ᴀɴᴛɪ-sᴘᴀᴍ &amp; ʟᴏᴄᴋs.\n"
+            f"{emojis.LEAF}  ᴛᴀᴘ <b>ʜᴇʟᴘ &amp; ᴄᴏᴍᴍᴀɴᴅs</b> ʙᴇʟᴏᴡ ᴛᴏ ᴄᴏɴғɪɢᴜʀᴇ ᴛʜᴇ ɢʀᴏᴜᴘ."
+            f"</blockquote>",
             parse_mode=enums.ParseMode.HTML,
             reply_markup=keyboard,
         )

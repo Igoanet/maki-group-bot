@@ -19,11 +19,10 @@ from pyrogram import enums, filters, types
 from pyrogram.errors import FloodWait
 
 from ghelp import app
+from ghelp import emojis
 from ghelp.config import config
 from ghelp.database import db
-from ghelp.helpers import has_right, is_admin
 from ghelp.selfdel import autodel_reply
-from ghelp.vc_monitor import escaped_notice
 from ghelp.vc_monitor_store import VCMonitorStore, get_store
 
 
@@ -85,8 +84,10 @@ def _alert_text(status: str, health: dict | None, stale: bool) -> str:
     last_seen = (health or {}).get("last_seen")
 
     lines = [
-        "⚠️ <b>Voice-chat join notices are not working in this group.</b>",
-        f"Reason: {html.escape(reason)}",
+        f"{emojis.ALERT}  <b>ᴠᴏɪᴄᴇ-ᴄʜᴀᴛ ᴊᴏɪɴ ɴᴏᴛɪᴄᴇs ᴘᴀᴜsᴇᴅ</b>",
+        "",
+        "<blockquote expandable>",
+        f"{emojis.WARNING}  <b>ʀᴇᴀsᴏɴ :</b> {html.escape(reason)}",
     ]
     # The hint must match the fault.  Telling an admin to re-add an account
     # that is already a member sends them down the wrong path (2026-09-29).
@@ -108,16 +109,17 @@ def _alert_text(status: str, health: dict | None, stale: bool) -> str:
         lines.append(f"Last error: <code>{html.escape(error[:120])}</code>")
     if last_seen:
         lines.append(f"Last observation: <code>{_when(last_seen)}</code>")
+    lines.append("</blockquote>")
     lines.append(
-        "\nGroup admins can check any time with <code>/vcmonitor status</code>."
+        f"\n{emojis.NOTES}  ᴀᴅᴍɪɴs ᴄᴀɴ ᴄʜᴇᴄᴋ ᴡɪᴛʜ <code>/vcmonitor status</code>"
     )
     return "\n".join(lines)
 
 
 def _recovered_text() -> str:
     return (
-        "✅ <b>Voice-chat join notices are working again in this group.</b>\n"
-        "Participant monitoring is back online."
+        f"{emojis.CHECK}  <b>ᴠᴏɪᴄᴇ-ᴄʜᴀᴛ ᴊᴏɪɴ ɴᴏᴛɪᴄᴇs ʀᴇsᴛᴏʀᴇᴅ</b>\n"
+        f"<blockquote>{emojis.SPARKLES}  ᴘᴀʀᴛɪᴄɪᴘᴀɴᴛ ᴍᴏɴɪᴛᴏʀɪɴɢ ɪs ʙᴀᴄᴋ ᴏɴʟɪɴᴇ.</blockquote>"
     )
 
 
@@ -513,18 +515,19 @@ def _join_notice(identity) -> str:
         peer = 0
     kind = getattr(identity, "kind", "user")
     if kind == "channel":
-        public_id, heading = str(-1000000000000 - abs(peer)), "\U0001f3a7 <b>Channel in VC</b>"
+        public_id, heading = str(-1000000000000 - abs(peer)), f"{emojis.HEADPHONE}  <b>ᴄʜᴀɴɴᴇʟ ɪɴ ᴠᴄ</b>"
     elif kind == "chat":
-        public_id, heading = str(-abs(peer)), "\U0001f3a7 <b>Chat in VC</b>"
+        public_id, heading = str(-abs(peer)), f"{emojis.HEADPHONE}  <b>ᴄʜᴀᴛ ɪɴ ᴠᴄ</b>"
     else:
-        public_id, heading = str(peer), "\U0001f3a7 <b>Joined VC</b>"
+        public_id, heading = str(peer), f"{emojis.HEADPHONE}  <b>ᴊᴏɪɴᴇᴅ ᴠᴄ</b>"
     now = datetime.now(timezone.utc).astimezone()
-    lines = [heading, f"\U0001f464 {name}"]
+    lines = [heading, "", "<blockquote expandable>", f"{emojis.USER}  <b>ɴᴀᴍᴇ :</b> {name}"]
     if username:
         # the username on its own line, so it never crowds the display name
-        lines.append(f"\U0001f516 <code>@{html.escape(str(username)[:64], quote=True)}</code>")
-    lines.append(f"\U0001f194 <code>{public_id}</code>")
-    lines.append(f"\U0001f550 {now.strftime('%I:%M %p').lstrip('0')}")
+        lines.append(f"{emojis.TAG}  <b>ᴜsᴇʀ :</b> <code>@{html.escape(str(username)[:64], quote=True)}</code>")
+    lines.append(f"{emojis.ID}  <b>ɪᴅ :</b> <code>{public_id}</code>")
+    lines.append(f"{emojis.CLOCK}  <b>ᴛɪᴍᴇ :</b> <code>{now.strftime('%I:%M %p').lstrip('0')}</code>")
+    lines.append("</blockquote>")
     return "\n".join(lines)
 
 
@@ -532,9 +535,9 @@ def _join_notice(identity) -> str:
 @autodel_reply
 async def vcmonitor_command(_, message: types.Message) -> None:
     await message.reply_text(
-        "ℹ️ <b>Voice Chat Monitor has moved to Mikasa Music Bot.</b>\n\n"
-        "All VC join notifications and group controls are now handled directly by Mikasa.\n"
-        "Please run <code>/vcmonitor on|off|status</code> with Mikasa Bot in this group.",
+        f"{emojis.HEADPHONE}  <b>ᴠᴄ ᴍᴏɴɪᴛᴏʀ · ᴍɪᴋᴀsᴀ ʜᴀɴᴅᴏғғ</b>\n\n"
+        f"<blockquote>{emojis.SPARKLES}  ᴀʟʟ ᴠᴄ ᴊᴏɪɴ ᴀʟᴇʀᴛs ᴀɴᴅ ᴄᴏɴᴛʀᴏʟs ᴀʀᴇ ʜᴀɴᴅʟᴇᴅ ʙʏ ᴍɪᴋᴀsᴀ.\n"
+        f"{emojis.NOTES}  ʀᴜɴ <code>/vcmonitor on|off|status</code> ᴡɪᴛʜ ᴍɪᴋᴀsᴀ ʙᴏᴛ ɪɴ ᴛʜɪs ɢʀᴏᴜᴘ.</blockquote>",
         parse_mode=enums.ParseMode.HTML,
     )
 

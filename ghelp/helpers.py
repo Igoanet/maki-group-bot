@@ -378,24 +378,36 @@ def parse_duration(raw: str) -> int | None:
     return int(match.group(1)) * _DUR_MULT[match.group(2).lower()]
 
 
-# --- colored inline keyboards (kurigram ButtonStyle) ---------------------
+# --- colored inline keyboards (kurigram ButtonStyle + custom emoji) ------
 def ikb(
     text: str,
     callback_data: str | None = None,
     url: str | None = None,
     style: enums.ButtonStyle = enums.ButtonStyle.PRIMARY,
+    icon_custom_emoji_id: str | None = None,
 ) -> types.InlineKeyboardButton:
-    return types.InlineKeyboardButton(
-        text, callback_data=callback_data, url=url, style=style
-    )
+    kwargs = dict(callback_data=callback_data, url=url, style=style)
+    if icon_custom_emoji_id:
+        kwargs["icon_custom_emoji_id"] = str(icon_custom_emoji_id)
+    return types.InlineKeyboardButton(text, **kwargs)
 
 
 def ikm(rows: list[list[types.InlineKeyboardButton]]) -> types.InlineKeyboardMarkup:
     return types.InlineKeyboardMarkup(rows)
 
 
-def close_kb(lang_close: str = "Close") -> types.InlineKeyboardMarkup:
-    return ikm([[ikb(lang_close, callback_data="gh:close", style=enums.ButtonStyle.DANGER)]])
+def close_kb(lang_close: str = " Close") -> types.InlineKeyboardMarkup:
+    from ghelp.emojis import EMOJI_IDS
+    return ikm([
+        [
+            ikb(
+                lang_close,
+                callback_data="gh:close",
+                style=enums.ButtonStyle.DANGER,
+                icon_custom_emoji_id=EMOJI_IDS["cross"],
+            )
+        ]
+    ])
 
 
 # --- permission helpers ----------------------------------------------------

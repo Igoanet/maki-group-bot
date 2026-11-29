@@ -18,6 +18,8 @@ from ghelp import app
 from ghelp.selfdel import autodel_reply
 from ghelp.config import config
 from ghelp.database import db
+from ghelp import emojis
+from ghelp.emojis import EMOJI_IDS
 from ghelp.helpers import ikb, ikm, mention, resolve_user
 from ghelp.sudo import is_sudo
 
@@ -123,44 +125,115 @@ def _rows_from_store(chats: dict) -> list[dict]:
     return rows
 
 
+def _owner_panel_text(rows: list[dict] | None = None) -> str:
+    cached = rows if rows is not None else (_cache.get("rows") or [])
+    total = len(cached)
+    admin = sum(1 for r in cached if r.get("admin"))
+    return (
+        f"{emojis.CROWN}  <b>ᴍᴀᴋɪ ɢᴜᴀʀᴅ · ᴏᴡɴᴇʀ ᴘᴀɴᴇʟ</b>\n"
+        f"{emojis.DIAMOND}  <i>sᴜᴘʀᴇᴍᴇ ᴄᴏɴᴛʀᴏʟ &amp; ғʟᴇᴇᴛ ᴏᴠᴇʀᴠɪᴇᴡ</i>\n\n"
+        f"<blockquote expandable>"
+        f"{emojis.STATS}  <b>ᴋɴᴏᴡɴ ɢʀᴏᴜᴘs :</b> <code>{total}</code> "
+        f"(<code>{admin}</code> ᴀᴅᴍɪɴ · <code>{max(0, total - admin)}</code> ᴍᴇᴍʙᴇʀ)\n"
+        f"{emojis.NOTES}  <code>/groups</code> — ʟɪᴠᴇ ɢʀᴏᴜᴘ ɪɴᴠᴇɴᴛᴏʀʏ\n"
+        f"{emojis.SEARCH}  <code>/ginfo &lt;id&gt;</code> — ɪɴsᴘᴇᴄᴛ ɢʀᴏᴜᴘ &amp; ʀɪɢʜᴛs\n"
+        f"{emojis.BELL}  <code>/gsay &lt;id&gt; &lt;text&gt;</code> — sᴇɴᴅ ᴍᴇssᴀɢᴇ ᴀs ᴍᴀᴋɪ\n"
+        f"{emojis.SWORD}  <code>/gban</code> · <code>/gunban</code> — ɢʟᴏʙᴀʟ ᴍᴏᴅᴇʀᴀᴛɪᴏɴ\n"
+        f"{emojis.GEAR}  <code>/power</code> — ᴏᴡɴᴇʀ ᴀᴅᴍɪɴ ᴘᴏᴡᴇʀ ᴘᴀɴᴇʟ"
+        f"</blockquote>"
+    )
+
+
+def _owner_panel_kb() -> types.InlineKeyboardMarkup:
+    return ikm([
+        [
+            ikb(
+                " Groups Overview",
+                callback_data="gh:groups:refresh",
+                style=enums.ButtonStyle.PRIMARY,
+                icon_custom_emoji_id=EMOJI_IDS["users"],
+            ),
+            ikb(
+                " Help Menu",
+                callback_data="gh:help:main",
+                style=enums.ButtonStyle.SUCCESS,
+                icon_custom_emoji_id=EMOJI_IDS["sparkles"],
+            ),
+        ],
+        [
+            ikb(
+                " Close",
+                callback_data="gh:close",
+                style=enums.ButtonStyle.DANGER,
+                icon_custom_emoji_id=EMOJI_IDS["cross"],
+            ),
+        ],
+    ])
+
+
 def _summary_text(rows: list[dict]) -> str:
     total = len(rows)
     admin = sum(1 for r in rows if r["admin"])
     lines = [
-        f"<b>{config.BOT_NAME} is in {total} group(s)</b> — "
-        f"admin in <b>{admin}</b>, plain member in <b>{total - admin}</b>.",
+        f"{emojis.CROWN}  <b>{html.escape(config.BOT_NAME.upper())} · ғʟᴇᴇᴛ ᴏᴠᴇʀᴠɪᴇᴡ</b>",
+        f"{emojis.STATS}  <b>{total}</b> ɢʀᴏᴜᴘs — "
+        f"<b>{admin}</b> ᴀᴅᴍɪɴ · <b>{total - admin}</b> ᴍᴇᴍʙᴇʀ",
         "",
+        "<blockquote expandable>",
     ]
     for r in rows[:25]:
-        mark = "Admin" if r["admin"] else "Member"
-        line = f"{mark}: {html.escape(r['title'])} — <code>{r['id']}</code>"
+        mark = emojis.SHIELD if r["admin"] else emojis.USER
+        line = f"{mark}  <b>{html.escape(r['title'])}</b> — <code>{r['id']}</code>"
         if r.get("members"):
-            line += f" — {r['members']:,} members"
+            line += f" · <code>{r['members']:,}</code>"
         rights = r.get("rights") or {}
         if r["admin"] and rights:
-            line += " — Rights: " + ", ".join(
-                label for attr, _, label in _RIGHTS if rights.get(attr))
+            line += "\n      <i>" + ", ".join(
+                label for attr, _, label in _RIGHTS if rights.get(attr)) + "</i>"
         lines.append(line)
     if total > 25:
-        lines.append(f"…and {total - 25} more.")
+        lines.append(f"{emojis.SPARKLES}  <i>…ᴀɴᴅ {total - 25} ᴍᴏʀᴇ.</i>")
+    lines.append("</blockquote>")
     if any(r["admin"] and r.get("rights") for r in rows):
-        lines.append("<i>Rights: ban · delete · pin · invite · "
-                     "video chat · info · add admins — "
-                     "only the rights the bot HAS are shown. "
-                     "Details: /ginfo &lt;id&gt;</i>")
+        lines += [
+            "",
+            f"{emojis.KEY}  <i>ʀɪɢʜᴛs: ban · delete · pin · invite · "
+            "video chat · info · add admins (<code>/ginfo &lt;id&gt;</code>)</i>",
+        ]
     lines += [
         "",
-        "Owner commands: <code>/ginfo &lt;id&gt;</code> · "
-        "<code>/groups refresh</code> · <code>/gsay &lt;id&gt; text</code> · "
-        "<code>/gban</code> (reply/id) · <code>/gunban</code> · "
-        "<code>/massban &lt;id&gt;</code>",
+        f"{emojis.PIN}  <b>ᴏᴡɴᴇʀ ᴄᴏᴍᴍᴀɴᴅs :</b> "
+        "<code>/ginfo &lt;id&gt;</code> · <code>/groups refresh</code> · "
+        "<code>/gsay &lt;id&gt; text</code> · <code>/gban</code> · <code>/gunban</code>",
     ]
     return "\n".join(lines)
 
 
 def _groups_keyboard() -> types.InlineKeyboardMarkup:
-        return ikm([[ikb("Refresh", callback_data="gh:groups:refresh",
-                     style=enums.ButtonStyle.PRIMARY)]])
+    return ikm([
+        [
+            ikb(
+                " Refresh",
+                callback_data="gh:groups:refresh",
+                style=enums.ButtonStyle.PRIMARY,
+                icon_custom_emoji_id=EMOJI_IDS["replay"],
+            ),
+            ikb(
+                " Owner Panel",
+                callback_data="gh:owner:panel",
+                style=enums.ButtonStyle.SUCCESS,
+                icon_custom_emoji_id=EMOJI_IDS["crown"],
+            ),
+        ],
+        [
+            ikb(
+                " Close",
+                callback_data="gh:close",
+                style=enums.ButtonStyle.DANGER,
+                icon_custom_emoji_id=EMOJI_IDS["cross"],
+            ),
+        ],
+    ])
 
 
 # errors that PROVE the bot is no longer in the chat — anything else is
@@ -280,6 +353,32 @@ async def _do_refresh(from_msg: types.Message | None = None):
     return rows
 
 
+@app.on_message(filters.command("owner", prefixes=PRE))
+async def owner_panel_cmd(_, m: types.Message):
+    if not m.from_user or not _is_owner(m):
+        return
+    await _reply(m, _owner_panel_text(), reply_markup=_owner_panel_kb(), preserve=True)
+
+
+@app.on_callback_query(filters.regex(r"^gh:owner:panel$"))
+async def owner_panel_cb(_, q: types.CallbackQuery):
+    if not q.from_user or not (config.OWNER_ID != 0 and q.from_user.id == config.OWNER_ID):
+        await q.answer("Owner only.", show_alert=True)
+        return
+    await q.answer()
+    if not q.message:
+        return
+    text = _owner_panel_text()
+    kb = _owner_panel_kb()
+    try:
+        if getattr(q.message, "photo", None):
+            await q.message.edit_caption(caption=text, parse_mode=enums.ParseMode.HTML, reply_markup=kb)
+        else:
+            await q.message.edit_text(text, parse_mode=enums.ParseMode.HTML, reply_markup=kb)
+    except Exception:
+        pass
+
+
 @app.on_message(filters.command("groups", prefixes=PRE))
 async def groups_cmd(_, m: types.Message):
     if not m.from_user or not await is_sudo(m.from_user.id):
@@ -354,27 +453,35 @@ async def ginfo(_, m: types.Message):
         await _reply(m, "Error: could not read that group (no data).")
         return
     if member.status == enums.ChatMemberStatus.OWNER:
-        status_line = "Bot is the <b>owner</b>"
+        status_line = f"{emojis.CROWN}  <b>ʀᴏʟᴇ :</b> ᴏᴡɴᴇʀ"
     elif member.status == enums.ChatMemberStatus.ADMINISTRATOR:
-        status_line = "Bot is <b>admin</b>"
+        status_line = f"{emojis.SHIELD}  <b>ʀᴏʟᴇ :</b> ᴀᴅᴍɪɴɪsᴛʀᴀᴛᴏʀ"
     else:
-        status_line = "Bot is a plain <b>member</b>"
+        status_line = f"{emojis.USER}  <b>ʀᴏʟᴇ :</b> ᴍᴇᴍʙᴇʀ"
     rights = _rights_of(member)
-    rlines = [f"{'Yes' if rights.get(attr) else 'No'}: {label}"
-              for attr, _, label in _RIGHTS]
+    rlines = [
+        f"{emojis.CHECK if rights.get(attr) else emojis.CROSS}  <code>{label}</code>"
+        for attr, _, label in _RIGHTS
+    ]
     uname = f"@{chat.username}" if getattr(chat, "username", None) else "private"
     members = getattr(chat, "members_count", None)
-    id_line = f"<code>{cid}</code> · {uname}"
+    id_line = f"{emojis.ID}  <code>{cid}</code> · {uname}"
     if members:
-        id_line += f" · {members:,} members"
+        id_line += f" · <code>{members:,}</code> ᴍᴇᴍʙᴇʀs"
     text = "\n".join([
-        f"<b>{html.escape(chat.title or str(cid))}</b>",
-        id_line, "", status_line, "", *rlines,
+        f"{emojis.USERS}  <b>{html.escape(chat.title or str(cid))}</b>",
+        id_line,
+        status_line,
+        "",
+        "<blockquote>" + "\n".join(rlines) + "</blockquote>",
     ])
     desc = (getattr(chat, "description", None) or "").strip()
     if desc:
-        text += f"\n\n<i>{html.escape(desc[:200])}</i>"
-    await _reply(m, text)
+        text += f"\n\n{emojis.NOTES}  <i>{html.escape(desc[:200])}</i>"
+    await _reply(m, text, reply_markup=ikm([[
+        ikb(" Refresh", callback_data="gh:groups:refresh", style=enums.ButtonStyle.PRIMARY, icon_custom_emoji_id=EMOJI_IDS["replay"]),
+        ikb(" Close", callback_data="gh:close", style=enums.ButtonStyle.DANGER, icon_custom_emoji_id=EMOJI_IDS["cross"]),
+    ]]))
 
 
 # ---- /gsay ---------------------------------------------------------------
@@ -457,11 +564,13 @@ async def _gact(m: types.Message, ban: bool):
             skipped += 1  # user not there / rights missing — fine
         await asyncio.sleep(0.1)
     who = mention(user.id, html.escape(user.first_name or "user"))
-    reason_line = f"\n<b>Reason:</b> {html.escape(reason)}" if reason else ""
-    done_word = "Global-banned" if ban else "Global-unbanned"
+    reason_line = f"\n{emojis.PIN}  <b>ʀᴇᴀsᴏɴ :</b> {html.escape(reason)}" if reason else ""
+    done_word = "ɢʟᴏʙᴀʟ-ʙᴀɴɴᴇᴅ" if ban else "ɢʟᴏʙᴀʟ-ᴜɴʙᴀɴɴᴇᴅ"
+    lead = emojis.SWORD if ban else emojis.CHECK
     await status.edit_text(
-        f"{done_word} {who} in <b>{done}</b> groups "
-        f"({skipped} skipped — bot not admin or user not there).{reason_line}",
+        f"{lead}  <b>{done_word}</b> {who}\n"
+        f"<blockquote>{emojis.STATS}  <b>{done}</b> ɢʀᴏᴜᴘs ᴜᴘᴅᴀᴛᴇᴅ · "
+        f"<code>{skipped}</code> sᴋɪᴘᴘᴇᴅ{reason_line}</blockquote>",
         parse_mode=enums.ParseMode.HTML,
     )
 
