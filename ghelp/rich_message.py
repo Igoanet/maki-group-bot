@@ -256,6 +256,13 @@ def get_start_blocks(
 
 
 
+_PAGE_SUMMARIES = {
+    1: "ᴍᴏᴅᴇʀᴀᴛɪᴏɴ, ᴡᴀʀɴs & ᴀɴᴛɪ-sᴘᴀᴍ ᴅᴇғᴇɴᴄᴇ",
+    2: "ᴍᴇᴍʙᴇʀs, ɴᴏᴛᴇs, ғɪʟᴛᴇʀs & ᴄʟᴇᴀɴᴜᴘ",
+    3: "ᴜᴛɪʟɪᴛɪᴇs, sᴇᴛᴛɪɴɢs & ғᴇᴅᴇʀᴀᴛɪᴏɴs",
+}
+
+
 def get_help_menu_blocks(
     total_cmds: int,
     total_sections: int,
@@ -264,16 +271,17 @@ def get_help_menu_blocks(
     total_pages: int = 1,
 ) -> list[dict]:
     page_tag = f"  ·  ᴘᴀɢᴇ {page}/{total_pages}" if total_pages > 1 else ""
+    focus = _PAGE_SUMMARIES.get(page, "ᴄᴏᴍᴘʟᴇᴛᴇ ɢʀᴏᴜᴘ ᴍᴀɴᴀɢᴇᴍᴇɴᴛ sᴜɪᴛᴇ")
     return [
         {
             "type": "paragraph",
             "text": [
-                {"type": "custom_emoji", "custom_emoji_id": "5893494861612455015", "alternative_text": "⭐"},
+                {"type": "custom_emoji", "custom_emoji_id": "5902016123972358349", "alternative_text": "🛡"},
                 "  ",
-                {"type": "bold", "text": "HELP & COMMANDS · MAKI GUARD"},
+                {"type": "bold", "text": "˹ᴍᴀᴋɪ 𓆩⚔️𓆪 ɢᴜᴀʀᴅ♪ · ᴄᴏᴍᴍᴀɴᴅ ᴠᴀᴜʟᴛ"},
                 "\n",
                 {"type": "custom_emoji", "custom_emoji_id": "5895444149699612825", "alternative_text": "📊"},
-                f"  {total_cmds} ᴄᴏᴍᴍᴀɴᴅs ɪɴ {total_sections} ᴍᴏᴅᴜʟᴇs{page_tag}",
+                f"  {total_cmds} ᴄᴏᴍᴍᴀɴᴅs  ·  {total_sections} ᴍᴏᴅᴜʟᴇs{page_tag}",
             ],
         },
         {
@@ -284,15 +292,20 @@ def get_help_menu_blocks(
             "type": "expandable_blockquote",
             "text": [
                 {"type": "custom_emoji", "custom_emoji_id": "5893321843149902412", "alternative_text": "✨"},
-                {"type": "bold", "text": "  ǫᴜɪᴄᴋ ᴛɪᴘs :\n\n"},
+                {"type": "bold", "text": f"  {focus}\n\n"},
                 {"type": "custom_emoji", "custom_emoji_id": "5893048571560726748", "alternative_text": "⚡"},
-                "  ʀᴇᴘʟʏ ᴛᴏ ᴀ ᴍᴇssᴀɢᴇ ᴡʜᴇɴ ᴜsɪɴɢ ᴀᴅᴍɪɴ ᴄᴏᴍᴍᴀɴᴅs.\n",
-                {"type": "custom_emoji", "custom_emoji_id": "5893161718179173515", "alternative_text": "⚙️"},
-                "  ", {"type": "code", "text": "/"}, ", ", {"type": "code", "text": "!"}, " ᴀɴᴅ ", {"type": "code", "text": "?"}, " ᴀʟʟ ᴡᴏʀᴋ.\n",
+                "  ʙᴜɪʟᴛ ғᴏʀ ᴢᴇʀᴏ-ʟᴀɢ ɢʀᴏᴜᴘ ᴅᴇғᴇɴᴄᴇ, sɪʟᴇɴᴛ ᴀɴᴛɪ-ʀᴀɪᴅ & ʀɪɢʜᴛs ᴇɴғᴏʀᴄᴇᴍᴇɴᴛ.\n",
+                {"type": "custom_emoji", "custom_emoji_id": "5895440460322706085", "alternative_text": "📌"},
+                "  ʀᴇᴘʟʏ ᴛᴏ ᴀ ᴍᴇssᴀɢᴇ ᴏʀ ᴘᴀss ",
+                {"type": "code", "text": "@user"},
+                " / ",
+                {"type": "code", "text": "id"},
+                " ᴛᴏ ᴛᴀʀɢᴇᴛ ᴍᴇᴍʙᴇʀs.\n",
                 {"type": "custom_emoji", "custom_emoji_id": "5397674675796985688", "alternative_text": "🔍"},
-                "  ", {"type": "code", "text": "/help ban"}, " ᴊᴜᴍᴘs sᴛʀᴀɪɢʜᴛ ᴛᴏ ᴀ ᴄᴏᴍᴍᴀɴᴅ.\n",
-                {"type": "custom_emoji", "custom_emoji_id": "5431374840332302296", "alternative_text": "🔔"},
-                "  ᴡʀɪᴛᴇ ", {"type": "code", "text": "@admin"}, " ᴛᴏ ᴀʟᴇʀᴛ ᴀʟʟ ɢʀᴏᴜᴘ ᴀᴅᴍɪɴs.",
+                "  ᴘʀᴇғɪxᴇs ",
+                {"type": "code", "text": "/ ! ?"},
+                "  ·  ᴅɪʀᴇᴄᴛ ʟᴏᴏᴋᴜᴘ : ",
+                {"type": "code", "text": "/help ban"},
             ],
         },
         {
@@ -304,7 +317,7 @@ def get_help_menu_blocks(
             "text": [
                 {"type": "custom_emoji", "custom_emoji_id": "5893402730268987918", "alternative_text": "🍀"},
                 "  ",
-                {"type": "bold", "text": "ᴛᴀᴘ ᴀɴʏ ᴍᴏᴅᴜʟᴇ ʙᴇʟᴏᴡ ᴛᴏ ᴇxᴘʟᴏʀᴇ ᴄᴏᴍᴍᴀɴᴅs"},
+                {"type": "bold", "text": "ᴄʜᴏᴏsᴇ ᴀ ᴍᴏᴅᴜʟᴇ ʙᴇʟᴏᴡ ᴛᴏ ᴠɪᴇᴡ ɪᴛs ᴄᴏᴍᴍᴀɴᴅ ᴛᴀʙʟᴇ"},
             ],
         },
     ]

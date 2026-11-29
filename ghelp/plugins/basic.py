@@ -1159,17 +1159,21 @@ def _main_help_text(page: int = 1) -> str:
     tp = _main_page_count()
     cp = _clamp_help_page(page, tp)
     ptag = f" · ᴘᴀɢᴇ {cp}/{tp}" if tp > 1 else ""
+    focus = {
+        1: "ᴍᴏᴅᴇʀᴀᴛɪᴏɴ, ᴡᴀʀɴs &amp; ᴀɴᴛɪ-sᴘᴀᴍ ᴅᴇғᴇɴᴄᴇ",
+        2: "ᴍᴇᴍʙᴇʀs, ɴᴏᴛᴇs, ғɪʟᴛᴇʀs &amp; ᴄʟᴇᴀɴᴜᴘ",
+        3: "ᴜᴛɪʟɪᴛɪᴇs, sᴇᴛᴛɪɴɢs &amp; ғᴇᴅᴇʀᴀᴛɪᴏɴs",
+    }.get(cp, "ᴄᴏᴍᴘʟᴇᴛᴇ ɢʀᴏᴜᴘ ᴍᴀɴᴀɢᴇᴍᴇɴᴛ sᴜɪᴛᴇ")
     return (
-        f"{emojis.STAR}  <b>HELP &amp; COMMANDS · {html.escape(_help_name().upper())}</b>\n"
-        f"{emojis.STATS}  <i>{total} ᴄᴏᴍᴍᴀɴᴅs ɪɴ {len(HELP_SECTIONS)} ᴍᴏᴅᴜʟᴇs{ptag}</i>\n\n"
+        f"{emojis.SHIELD}  <b>˹{html.escape(_help_name().lower())} 𓆩⚔️𓆪 ɢᴜᴀʀᴅ♪ · ᴄᴏᴍᴍᴀɴᴅ ᴠᴀᴜʟᴛ</b>\n"
+        f"{emojis.STATS}  <i>{total} ᴄᴏᴍᴍᴀɴᴅs  ·  {len(HELP_SECTIONS)} ᴍᴏᴅᴜʟᴇs{ptag}</i>\n\n"
         f"<blockquote expandable>"
-        f"{emojis.SPARKLES}  <b>ǫᴜɪᴄᴋ ᴛɪᴘs :</b>\n\n"
-        f"{emojis.LIGHTNING}  ʀᴇᴘʟʏ ᴛᴏ ᴀ ᴍᴇssᴀɢᴇ ᴡʜᴇɴ ᴜsɪɴɢ ᴀᴅᴍɪɴ ᴄᴏᴍᴍᴀɴᴅs.\n"
-        f"{emojis.GEAR}  <code>/</code>, <code>!</code> ᴀɴᴅ <code>?</code> ᴀʟʟ ᴡᴏʀᴋ.\n"
-        f"{emojis.SEARCH}  <code>/help ban</code> ᴊᴜᴍᴘs sᴛʀᴀɪɢʜᴛ ᴛᴏ ᴀ ᴄᴏᴍᴍᴀɴᴅ.\n"
-        f"{emojis.BELL}  ᴡʀɪᴛᴇ <code>@admin</code> ᴛᴏ ᴀʟᴇʀᴛ ᴀʟʟ ɢʀᴏᴜᴘ ᴀᴅᴍɪɴs."
+        f"{emojis.SPARKLES}  <b>{focus}</b>\n\n"
+        f"{emojis.LIGHTNING}  ʙᴜɪʟᴛ ғᴏʀ ᴢᴇʀᴏ-ʟᴀɢ ɢʀᴏᴜᴘ ᴅᴇғᴇɴᴄᴇ, sɪʟᴇɴᴛ ᴀɴᴛɪ-ʀᴀɪᴅ &amp; ʀɪɢʜᴛs ᴇɴғᴏʀᴄᴇᴍᴇɴᴛ.\n"
+        f"{emojis.PIN}  ʀᴇᴘʟʏ ᴛᴏ ᴀ ᴍᴇssᴀɢᴇ ᴏʀ ᴘᴀss <code>@user</code> / <code>id</code> ᴛᴏ ᴛᴀʀɢᴇᴛ ᴍᴇᴍʙᴇʀs.\n"
+        f"{emojis.SEARCH}  ᴘʀᴇғɪxᴇs <code>/ ! ?</code>  ·  ᴅɪʀᴇᴄᴛ ʟᴏᴏᴋᴜᴘ : <code>/help ban</code>"
         f"</blockquote>\n\n"
-        f"{emojis.LEAF}  <b>ᴛᴀᴘ ᴀɴʏ ᴍᴏᴅᴜʟᴇ ʙᴇʟᴏᴡ ᴛᴏ ᴇxᴘʟᴏʀᴇ ᴄᴏᴍᴍᴀɴᴅs</b>"
+        f"{emojis.LEAF}  <b>ᴄʜᴏᴏsᴇ ᴀ ᴍᴏᴅᴜʟᴇ ʙᴇʟᴏᴡ ᴛᴏ ᴠɪᴇᴡ ɪᴛs ᴄᴏᴍᴍᴀɴᴅ ᴛᴀʙʟᴇ</b>"
     )
 
 
