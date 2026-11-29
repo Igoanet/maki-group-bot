@@ -243,119 +243,22 @@ def get_start_blocks(
     return blocks
 
 
-def _cmd_item(emoji_id: str, fallback: str, desc: str) -> dict:
-    return {
-        "text": [
-            {"type": "custom_emoji", "custom_emoji_id": emoji_id, "alternative_text": fallback},
-            f" {desc}",
-        ],
-        "align": "left",
-    }
-
-
-def _cat_header(emoji_id: str, fallback: str, title: str) -> dict:
-    return {
-        "text": [
-            {"type": "custom_emoji", "custom_emoji_id": emoji_id, "alternative_text": fallback},
-            {"type": "bold", "text": f" {title}"},
-        ],
-        "is_header": True,
-        "colspan": 2,
-        "align": "left",
-    }
-
 
 def get_help_menu_blocks(
     total_cmds: int,
     total_sections: int,
     owner: bool = False,
 ) -> list[dict]:
-    cells = [
-        [_cat_header("5902016123972358349", "🛡", "MODERATION & PURGE")],
-        [
-            {"text": [{"type": "code", "text": "/ban /unban /kick"}], "align": "left"},
-            _cmd_item("5453991094435997597", "⚔️", "Remove or unban members"),
-        ],
-        [
-            {"text": [{"type": "code", "text": "/mute /tmute"}], "align": "left"},
-            _cmd_item("6257757136839774012", "🔇", "Silence or timed mute"),
-        ],
-        [
-            {"text": [{"type": "code", "text": "/warn /warns"}], "align": "left"},
-            _cmd_item("5904692292324692386", "⚠️", "Track & limit warnings"),
-        ],
-        [
-            {"text": [{"type": "code", "text": "/purge /del"}], "align": "left"},
-            _cmd_item("5904542823167824187", "🗑", "Bulk delete group history"),
-        ],
-        [
-            {"text": [{"type": "code", "text": "/promote /demote"}], "align": "left"},
-            _cmd_item("5893376775781617954", "👑", "Manage admin privileges"),
-        ],
-        [_cat_header("6258239736545021832", "🔒", "SECURITY & ANTI-SPAM")],
-        [
-            {"text": [{"type": "code", "text": "/lock /unlock"}], "align": "left"},
-            _cmd_item("6258239736545021832", "🔒", "Lock media, links & forwards"),
-        ],
-        [
-            {"text": [{"type": "code", "text": "/setflood /shield"}], "align": "left"},
-            _cmd_item("5893048571560726748", "⚡", "Anti-flood & raid defence"),
-        ],
-        [
-            {"text": [{"type": "code", "text": "/captcha /welcome"}], "align": "left"},
-            _cmd_item("5355051922862653659", "🤖", "Verify & greet new joins"),
-        ],
-        [
-            {"text": [{"type": "code", "text": "/linkdel /editguard"}], "align": "left"},
-            _cmd_item("5902449142575141204", "🔗", "Clean spam links & edits"),
-        ],
-        [
-            {"text": [{"type": "code", "text": "/nightmode"}], "align": "left"},
-            _cmd_item("5316575093269214796", "⏱", "Auto-close group at night"),
-        ],
-        [_cat_header("5893321843149902412", "✨", "NOTES, TOOLS & STATS")],
-        [
-            {"text": [{"type": "code", "text": "/save /filter /rules"}], "align": "left"},
-            _cmd_item("5895440460322706085", "📌", "Notes, auto-replies & rules"),
-        ],
-        [
-            {"text": [{"type": "code", "text": "/q /fq /tq"}], "align": "left"},
-            _cmd_item("6255560325492379134", "🗒", "Render quote stickers"),
-        ],
-        [
-            {"text": [{"type": "code", "text": "/chatfight /top"}], "align": "left"},
-            _cmd_item("5895444149699612825", "📊", "Activity leaderboards"),
-        ],
-        [
-            {"text": [{"type": "code", "text": "/ping /id"}], "align": "left"},
-            _cmd_item("5319164151094849427", "📶", "Latency & peer ID lookup"),
-        ],
-    ]
-
-    if owner:
-        cells.extend([
-            [_cat_header("5893376775781617954", "👑", "OWNER PANEL")],
-            [
-                {"text": [{"type": "code", "text": "/owner /groups"}], "align": "left"},
-                _cmd_item("5893161718179173515", "⚙️", "Managed groups & rights"),
-            ],
-            [
-                {"text": [{"type": "code", "text": "/gban /massban"}], "align": "left"},
-                _cmd_item("5893185207355315979", "🔥", "Cross-group enforcement"),
-            ],
-            [
-                {"text": [{"type": "code", "text": "/broadcast /gsay"}], "align": "left"},
-                _cmd_item("5431374840332302296", "🔔", "Global broadcast & post"),
-            ],
-        ])
-
     return [
         {
             "type": "paragraph",
             "text": [
                 {"type": "custom_emoji", "custom_emoji_id": "5893494861612455015", "alternative_text": "⭐"},
                 "  ",
-                {"type": "bold", "text": "HELP & COMMANDS"},
+                {"type": "bold", "text": "HELP & COMMANDS · MAKI GUARD"},
+                "\n",
+                {"type": "custom_emoji", "custom_emoji_id": "5895444149699612825", "alternative_text": "📊"},
+                {"type": "italic", "text": f"  {total_cmds} ᴄᴏᴍᴍᴀɴᴅs ɪɴ {total_sections} ᴍᴏᴅᴜʟᴇs"},
             ],
         },
         {
@@ -366,15 +269,15 @@ def get_help_menu_blocks(
             "type": "expandable_blockquote",
             "text": [
                 {"type": "custom_emoji", "custom_emoji_id": "5893321843149902412", "alternative_text": "✨"},
-                "  ",
-                {
-                    "type": "bold",
-                    "text": f"EXPLORE ALL {total_cmds} COMMANDS ACROSS {total_sections} MODULES BELOW.\n\n",
-                },
-                {"type": "custom_emoji", "custom_emoji_id": "5895440460322706085", "alternative_text": "📌"},
-                "  ᴛᴀᴘ ᴀɴʏ ᴍᴏᴅᴜʟᴇ ʙᴜᴛᴛᴏɴ ʙᴇʟᴏᴡ ғᴏʀ ғᴜʟʟ ᴜsᴀɢᴇ, ᴏʀ sᴇɴᴅ ",
-                {"type": "code", "text": "/help ban"},
-                " ᴛᴏ ᴊᴜᴍᴘ ᴅɪʀᴇᴄᴛʟʏ.",
+                {"type": "bold", "text": "  ǫᴜɪᴄᴋ ᴛɪᴘs :\n\n"},
+                {"type": "custom_emoji", "custom_emoji_id": "5893048571560726748", "alternative_text": "⚡"},
+                "  ʀᴇᴘʟʏ ᴛᴏ ᴀ ᴍᴇssᴀɢᴇ ᴡʜᴇɴ ᴜsɪɴɢ ᴀᴅᴍɪɴ ᴄᴏᴍᴍᴀɴᴅs.\n",
+                {"type": "custom_emoji", "custom_emoji_id": "5893161718179173515", "alternative_text": "⚙️"},
+                "  ", {"type": "code", "text": "/"}, ", ", {"type": "code", "text": "!"}, " ᴀɴᴅ ", {"type": "code", "text": "?"}, " ᴀʟʟ ᴡᴏʀᴋ.\n",
+                {"type": "custom_emoji", "custom_emoji_id": "5397674675796985688", "alternative_text": "🔍"},
+                "  ", {"type": "code", "text": "/help ban"}, " ᴊᴜᴍᴘs sᴛʀᴀɪɢʜᴛ ᴛᴏ ᴀ ᴄᴏᴍᴍᴀɴᴅ.\n",
+                {"type": "custom_emoji", "custom_emoji_id": "5431374840332302296", "alternative_text": "🔔"},
+                "  ᴡʀɪᴛᴇ ", {"type": "code", "text": "@admin"}, " ᴛᴏ ᴀʟᴇʀᴛ ᴀʟʟ ɢʀᴏᴜᴘ ᴀᴅᴍɪɴs.",
             ],
         },
         {
@@ -382,10 +285,12 @@ def get_help_menu_blocks(
             "text": ["\u2800"],
         },
         {
-            "type": "table",
-            "is_bordered": True,
-            "is_striped": True,
-            "cells": cells,
+            "type": "paragraph",
+            "text": [
+                {"type": "custom_emoji", "custom_emoji_id": "5893402730268987918", "alternative_text": "🍀"},
+                "  ",
+                {"type": "bold", "text": "ᴛᴀᴘ ᴀɴʏ ᴍᴏᴅᴜʟᴇ ʙᴇʟᴏᴡ ᴛᴏ ᴇxᴘʟᴏʀᴇ ᴄᴏᴍᴍᴀɴᴅs"},
+            ],
         },
     ]
 
