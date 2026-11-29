@@ -917,7 +917,10 @@ def _plain_caption(text: str, limit: int = 1024) -> str:
     return plain[:room].rstrip() + suffix
 
 
-def _ordered_function_keys() -> list[str]:
+_OWNER_ONLY_SECTIONS = frozenset({"owner", "massowner"})
+
+
+def _ordered_function_keys(include_owner: bool = False) -> list[str]:
     """Function keys in importance order (owner 2026-10-18).
 
     Group admins reach for moderation, spam control and cleaning first, so
@@ -945,8 +948,8 @@ def _ordered_function_keys() -> list[str]:
         # 8. modern features
         "modernfeatures",
     ]
-    keys = [k for k in order if k in HELP_SECTIONS]
-    keys += [k for k in HELP_SECTIONS if k not in keys]
+    keys = [k for k in order if k in HELP_SECTIONS and (include_owner or k not in _OWNER_ONLY_SECTIONS)]
+    keys += [k for k in HELP_SECTIONS if k not in keys and (include_owner or k not in _OWNER_ONLY_SECTIONS)]
     return keys
 
 
@@ -1154,8 +1157,13 @@ def _help_name() -> str:
     return str(name) if name else "Maki Guard"
 
 
+def _public_help_totals() -> tuple[int, int]:
+    pub = _ordered_function_keys(include_owner=False)
+    return sum(len(HELP_SECTIONS[k]["cmds"]) for k in pub), len(pub)
+
+
 def _main_help_text(page: int = 1) -> str:
-    total = sum(len(sec["cmds"]) for sec in HELP_SECTIONS.values())
+    total, pub_count = _public_help_totals()
     tp = _main_page_count()
     cp = _clamp_help_page(page, tp)
     ptag = f" · ᴘᴀɢᴇ {cp}/{tp}" if tp > 1 else ""
@@ -1166,7 +1174,7 @@ def _main_help_text(page: int = 1) -> str:
     }.get(cp, "ᴄᴏᴍᴘʟᴇᴛᴇ ɢʀᴏᴜᴘ ᴍᴀɴᴀɢᴇᴍᴇɴᴛ sᴜɪᴛᴇ")
     return (
         f"{emojis.SHIELD}  <b>˹{html.escape(_help_name().lower())} 𓆩⚔️𓆪 ɢᴜᴀʀᴅ♪ · ᴄᴏᴍᴍᴀɴᴅ ᴠᴀᴜʟᴛ</b>\n"
-        f"{emojis.STATS}  <i>{total} ᴄᴏᴍᴍᴀɴᴅs  ·  {len(HELP_SECTIONS)} ᴍᴏᴅᴜʟᴇs{ptag}</i>\n\n"
+        f"{emojis.STATS}  <i>{total} ᴄᴏᴍᴍᴀɴᴅs  ·  {pub_count} ᴍᴏᴅᴜʟᴇs{ptag}</i>\n\n"
         f"<blockquote expandable>"
         f"{emojis.SPARKLES}  <b>{focus}</b>\n\n"
         f"{emojis.LIGHTNING}  ʙᴜɪʟᴛ ғᴏʀ ᴢᴇʀᴏ-ʟᴀɢ ɢʀᴏᴜᴘ ᴅᴇғᴇɴᴄᴇ, sɪʟᴇɴᴛ ᴀɴᴛɪ-ʀᴀɪᴅ &amp; ʀɪɢʜᴛs ᴇɴғᴏʀᴄᴇᴍᴇɴᴛ.\n"
@@ -1295,11 +1303,11 @@ def _section_keyboard(section=None, page=None) -> types.InlineKeyboardMarkup:
                 ))
             if nav:
                 rows.append(nav)
-    menu_page = _menu_page_for_section(section)
+    back_cb = "gh:owner:panel" if section in _OWNER_ONLY_SECTIONS else f"gh:help:main:{_menu_page_for_section(section)}"
     rows.append([
         ikb(
             " Back",
-            callback_data=f"gh:help:main:{menu_page}",
+            callback_data=back_cb,
             style=enums.ButtonStyle.PRIMARY,
             icon_custom_emoji_id=EMOJI_IDS["protect_back"],
         ),
@@ -1517,6 +1525,8 @@ async def help_command(_, m: types.Message) -> None:
                 )
             return
         section = arg if arg in HELP_SECTIONS else COMMAND_INDEX.get(arg)
+        if section in _OWNER_ONLY_SECTIONS and not _is_bot_owner(m.from_user):
+            section = None
         if section:
             kb_sec = _section_keyboard(section, 1)
             res = await send_rich_message(m.chat.id, _section_blocks(section, 1), reply_markup=kb_sec)
@@ -1529,10 +1539,10 @@ async def help_command(_, m: types.Message) -> None:
                 )
             return
 
-        total = sum(len(sec["cmds"]) for sec in HELP_SECTIONS.values())
+        total, pub_count = _public_help_totals()
         tp = _main_page_count()
         keyboard = _help_keyboard(1)
-        blocks = get_help_menu_blocks(total, len(HELP_SECTIONS), owner=_is_bot_owner(m.from_user), page=1, total_pages=tp)
+        blocks = get_help_menu_blocks(total, pub_count, owner=_is_bot_owner(m.from_user), page=1, total_pages=tp)
         res = await send_rich_message(m.chat.id, blocks, reply_markup=keyboard)
         if not res.get("ok"):
             await m.reply_text(
@@ -1567,11 +1577,11 @@ async def _reopen_help(q: types.CallbackQuery) -> bool:
     if chat_id is None:
         return False
     try:
-        total = sum(len(sec["cmds"]) for sec in HELP_SECTIONS.values())
+        total, pub_count = _public_help_totals()
         tp = _main_page_count()
         keyboard = _help_keyboard(1)
         from ghelp.rich_message import send_rich_message, get_help_menu_blocks
-        blocks = get_help_menu_blocks(total, len(HELP_SECTIONS), owner=_is_bot_owner(q.from_user), page=1, total_pages=tp)
+        blocks = get_help_menu_blocks(total, pub_count, owner=_is_bot_owner(q.from_user), page=1, total_pages=tp)
         res = await send_rich_message(chat_id, blocks, reply_markup=keyboard)
         if res.get("ok"):
             return True
@@ -1676,14 +1686,18 @@ async def help_callback(_, q: types.CallbackQuery) -> None:
     try:
         await _answer_help(q)
 
+        if section in _OWNER_ONLY_SECTIONS and not _is_bot_owner(q.from_user):
+            await _answer_help(q, "Owner only.", alert=True)
+            return
+
         if section == "main":
-            total = sum(len(sec["cmds"]) for sec in HELP_SECTIONS.values())
+            total, pub_count = _public_help_totals()
             tp = _main_page_count()
             cp = _clamp_help_page(page, tp)
             text, keyboard = _main_help_text(cp), _help_keyboard(cp)
             from ghelp.rich_message import edit_rich_message, get_help_menu_blocks
             rich_blocks = get_help_menu_blocks(
-                total, len(HELP_SECTIONS), owner=_is_bot_owner(q.from_user), page=cp, total_pages=tp
+                total, pub_count, owner=_is_bot_owner(q.from_user), page=cp, total_pages=tp
             )
             # Detect whether coming from /start poster (legacy photo OR rich_message photo card)
             came_from_start = bool(getattr(message, "photo", None)) or (

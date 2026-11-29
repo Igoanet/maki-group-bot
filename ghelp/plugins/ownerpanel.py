@@ -148,9 +148,23 @@ def _owner_panel_kb() -> types.InlineKeyboardMarkup:
     return ikm([
         [
             ikb(
+                " Owner Console",
+                callback_data="gh:help:owner",
+                style=enums.ButtonStyle.PRIMARY,
+                icon_custom_emoji_id=EMOJI_IDS["crown"],
+            ),
+            ikb(
+                " Mass Actions",
+                callback_data="gh:help:massowner",
+                style=enums.ButtonStyle.PRIMARY,
+                icon_custom_emoji_id=EMOJI_IDS["fire"],
+            ),
+        ],
+        [
+            ikb(
                 " Groups Overview",
                 callback_data="gh:groups:refresh",
-                style=enums.ButtonStyle.PRIMARY,
+                style=enums.ButtonStyle.SUCCESS,
                 icon_custom_emoji_id=EMOJI_IDS["users"],
             ),
             ikb(
@@ -161,6 +175,12 @@ def _owner_panel_kb() -> types.InlineKeyboardMarkup:
             ),
         ],
         [
+            ikb(
+                " Back",
+                callback_data="gh:start:back",
+                style=enums.ButtonStyle.DANGER,
+                icon_custom_emoji_id=EMOJI_IDS["protect_back"],
+            ),
             ikb(
                 " Close",
                 callback_data="gh:close",
@@ -370,13 +390,29 @@ async def owner_panel_cb(_, q: types.CallbackQuery):
         return
     text = _owner_panel_text()
     kb = _owner_panel_kb()
+    came_from_start = bool(getattr(q.message, "photo", None)) or (
+        getattr(q.message, "reply_markup", None)
+        and any(
+            "startgroup=" in str(getattr(btn, "url", "") or "")
+            for row in getattr(q.message.reply_markup, "inline_keyboard", [])
+            for btn in row
+        )
+    )
+    if came_from_start:
+        try:
+            await q.message.delete()
+        except Exception:
+            pass
+        await q.message.chat.send_message(text, parse_mode=enums.ParseMode.HTML, reply_markup=kb)
+        return
     try:
-        if getattr(q.message, "photo", None):
-            await q.message.edit_caption(caption=text, parse_mode=enums.ParseMode.HTML, reply_markup=kb)
-        else:
-            await q.message.edit_text(text, parse_mode=enums.ParseMode.HTML, reply_markup=kb)
+        await q.message.edit_text(text, parse_mode=enums.ParseMode.HTML, reply_markup=kb)
     except Exception:
-        pass
+        try:
+            await q.message.delete()
+        except Exception:
+            pass
+        await q.message.chat.send_message(text, parse_mode=enums.ParseMode.HTML, reply_markup=kb)
 
 
 @app.on_message(filters.command("groups", prefixes=PRE))
