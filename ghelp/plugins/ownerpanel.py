@@ -132,20 +132,16 @@ async def _stored_rows() -> list[dict]:
     if cached:
         return cached
     chats = await db.get(_CHATS_KEY, {}) or {}
-    rows = []
-    for raw_cid, rec in chats.items():
+    rows = _rows_from_store(chats)
+    known_ids = {r["id"] for r in rows}
+    for raw_cid in (await db.all_chats()).keys():
         try:
             cid = int(raw_cid)
         except (TypeError, ValueError):
             continue
-        rows.append({
-            "id": cid,
-            "title": str(rec.get("title") or cid),
-            "admin": bool(rec.get("admin")),
-            "members": rec.get("members"),
-            "rights": rec.get("rights") or {},
-        })
-    rows.sort(key=lambda r: r["title"].lower())
+        if cid < 0 and cid not in known_ids:
+            rows.append({"id": cid, "title": str(cid), "admin": False, "members": None, "rights": {}})
+    rows.sort(key=lambda r: str(r["title"]).lower())
     return rows
 
 
@@ -191,6 +187,34 @@ def _owner_panel_kb() -> types.InlineKeyboardMarkup:
     return ikm([
         [
             ikb(
+                " Stats",
+                callback_data="gh:owner:stats",
+                style=enums.ButtonStyle.PRIMARY,
+                icon_custom_emoji_id=EMOJI_IDS["stats"],
+            ),
+            ikb(
+                " Admin Groups",
+                callback_data="gh:owner:admin",
+                style=enums.ButtonStyle.PRIMARY,
+                icon_custom_emoji_id=EMOJI_IDS["shield"],
+            ),
+        ],
+        [
+            ikb(
+                " Groups",
+                callback_data="gh:groups:view",
+                style=enums.ButtonStyle.SUCCESS,
+                icon_custom_emoji_id=EMOJI_IDS["users"],
+            ),
+            ikb(
+                " Group Console",
+                callback_data="gh:gc:list:0",
+                style=enums.ButtonStyle.SUCCESS,
+                icon_custom_emoji_id=EMOJI_IDS["gear"],
+            ),
+        ],
+        [
+            ikb(
                 " Owner Console",
                 callback_data="gh:help:owner",
                 style=enums.ButtonStyle.PRIMARY,
@@ -205,30 +229,16 @@ def _owner_panel_kb() -> types.InlineKeyboardMarkup:
         ],
         [
             ikb(
-                " Groups Fleet",
-                callback_data="gh:groups:view",
-                style=enums.ButtonStyle.SUCCESS,
-                icon_custom_emoji_id=EMOJI_IDS["users"],
-            ),
-            ikb(
                 " Sudo & Access",
                 callback_data="gh:owner:access",
-                style=enums.ButtonStyle.SUCCESS,
-                icon_custom_emoji_id=EMOJI_IDS["shield"],
+                style=enums.ButtonStyle.PRIMARY,
+                icon_custom_emoji_id=EMOJI_IDS["key"],
             ),
-        ],
-        [
             ikb(
                 " Broadcast & Global",
                 callback_data="gh:owner:global",
                 style=enums.ButtonStyle.PRIMARY,
                 icon_custom_emoji_id=EMOJI_IDS["bell"],
-            ),
-            ikb(
-                " Fleet & Manage",
-                callback_data="gh:owner:fleet",
-                style=enums.ButtonStyle.PRIMARY,
-                icon_custom_emoji_id=EMOJI_IDS["gear"],
             ),
         ],
         [
@@ -244,6 +254,138 @@ def _owner_panel_kb() -> types.InlineKeyboardMarkup:
                 style=enums.ButtonStyle.DANGER,
                 icon_custom_emoji_id=EMOJI_IDS["cross"],
             ),
+        ],
+    ])
+
+
+async def _owner_stats_html() -> str:
+    rows = await _stored_rows()
+    all_chats = await db.all_chats()
+    sudos = await sudo_users()
+    restr = restrictions.restricted()
+    fq = await db.get("fq_allowed", []) or []
+
+    admin_cnt = sum(1 for r in rows if r.get("admin"))
+    member_cnt = max(0, len(rows) - admin_cnt)
+    total_notes = sum(len(c.get("notes") or {}) for c in all_chats.values())
+    total_filters = sum(len(c.get("filters") or {}) for c in all_chats.values())
+    total_warns = sum(len(c.get("warns") or {}) for c in all_chats.values())
+    locked_chats = sum(1 for c in all_chats.values() if c.get("locks"))
+    shield_chats = sum(1 for c in all_chats.values() if c.get("shield_on"))
+    flood_chats = sum(1 for c in all_chats.values() if c.get("flood_on"))
+    captcha_chats = sum(1 for c in all_chats.values() if c.get("captcha_on"))
+    welcome_chats = sum(1 for c in all_chats.values() if c.get("welcome_on"))
+
+    return (
+        f"{emojis.STATS}  <b>ᴍᴀᴋɪ ɢᴜᴀʀᴅ · ʙᴏᴛ sᴛᴀᴛs</b>\n\n"
+        f"<blockquote expandable>"
+        f"{emojis.USERS}  <b>ᴋɴᴏᴡɴ ɢʀᴏᴜᴘs :</b> <code>{len(rows)}</code> "
+        f"(<code>{admin_cnt}</code> ᴀᴅᴍɪɴ · <code>{member_cnt}</code> ᴍᴇᴍʙᴇʀ)\n"
+        f"{emojis.GEAR}  <b>ᴄʜᴀᴛ ᴅᴀᴛᴀʙᴀsᴇs :</b> <code>{len(all_chats)}</code>\n"
+        f"{emojis.CROWN}  <b>sᴜᴅᴏ sᴛᴀғғ :</b> <code>{len(sudos)}</code>  ·  "
+        f"<b>ʀᴇsᴛʀɪᴄᴛᴇᴅ :</b> <code>{len(restr)}</code>  ·  "
+        f"<b>ғǫ-ᴀʟʟᴏᴡᴇᴅ :</b> <code>{len(fq)}</code>\n\n"
+        f"{emojis.LOCK}  <b>ʟᴏᴄᴋs :</b> <code>{locked_chats}</code>  ·  "
+        f"<b>ғʟᴏᴏᴅ :</b> <code>{flood_chats}</code>  ·  "
+        f"<b>sʜɪᴇʟᴅ :</b> <code>{shield_chats}</code>\n"
+        f"{emojis.BOT}  <b>ᴄᴀᴘᴛᴄʜᴀ :</b> <code>{captcha_chats}</code>  ·  "
+        f"<b>ᴡᴇʟᴄᴏᴍᴇ :</b> <code>{welcome_chats}</code>\n"
+        f"{emojis.NOTES}  <b>ɴᴏᴛᴇs :</b> <code>{total_notes}</code>  ·  "
+        f"<b>ғɪʟᴛᴇʀs :</b> <code>{total_filters}</code>  ·  "
+        f"<b>ᴡᴀʀɴᴇᴅ ᴜsᴇʀs :</b> <code>{total_warns}</code>"
+        f"</blockquote>"
+    )
+
+
+def _owner_admin_html(rows: list[dict]) -> str:
+    admin_rows = [r for r in rows if r.get("admin")]
+    plain_cnt = max(0, len(rows) - len(admin_rows))
+    lines = [
+        f"{emojis.SHIELD}  <b>ʙᴏᴛ ᴀᴅᴍɪɴ ʀɪɢʜᴛs</b>",
+        f"{emojis.STATS}  <b>{len(rows)}</b> ɢʀᴏᴜᴘs · "
+        f"<b>{len(admin_rows)}</b> ᴀᴅᴍɪɴ · <b>{plain_cnt}</b> ᴍᴇᴍʙᴇʀ",
+        "",
+    ]
+    if not admin_rows:
+        lines.append(
+            f"<blockquote>{emojis.ALERT}  ɴᴏ ᴀᴅᴍɪɴ ɢʀᴏᴜᴘs ʀᴇᴄᴏʀᴅᴇᴅ ʏᴇᴛ. "
+            f"ᴛᴀᴘ <b>ʀᴇғʀᴇsʜ ʟɪᴠᴇ</b> ᴏʀ ᴜsᴇ /groups refresh.</blockquote>"
+        )
+        return "\n".join(lines)
+
+    lines.append("<blockquote expandable>")
+    for i, r in enumerate(admin_rows[:20], 1):
+        rights = r.get("rights") or {}
+        have = [label for attr, _, label in _RIGHTS if rights.get(attr)]
+        miss = [label for attr, _, label in _RIGHTS if not rights.get(attr)]
+        score = f"{len(have)}/{len(_RIGHTS)}"
+        lines.append(f"{emojis.CROWN}  <b>{i}. {html.escape(r['title'])}</b> <code>{r['id']}</code>")
+        lines.append(f"      <code>{score}</code> ʀɪɢʜᴛs · ᴍɪssɪɴɢ: <i>{', '.join(miss) if miss else 'none'}</i>")
+    if len(admin_rows) > 20:
+        lines.append(f"{emojis.SPARKLES}  <i>…ᴀɴᴅ {len(admin_rows) - 20} ᴍᴏʀᴇ.</i>")
+    lines.append("</blockquote>")
+    return "\n".join(lines)
+
+
+def _gc_list_kb(rows: list[dict], page: int = 0) -> types.InlineKeyboardMarkup:
+    per = 8
+    total_pages = max(1, (len(rows) + per - 1) // per)
+    cur = max(0, min(page, total_pages - 1))
+    slice_rows = rows[cur * per:(cur + 1) * per]
+    kb_rows = []
+    for i in range(0, len(slice_rows), 2):
+        btn_row = []
+        for r in slice_rows[i:i + 2]:
+            title = str(r.get("title") or r["id"])[:20]
+            icon = EMOJI_IDS["shield"] if r.get("admin") else EMOJI_IDS["user"]
+            btn_row.append(ikb(
+                f" {title}",
+                callback_data=f"gh:gc:open:{r['id']}",
+                style=enums.ButtonStyle.PRIMARY if r.get("admin") else enums.ButtonStyle.SUCCESS,
+                icon_custom_emoji_id=icon,
+            ))
+        kb_rows.append(btn_row)
+    if total_pages > 1:
+        nav = []
+        if cur > 0:
+            nav.append(ikb(
+                f" Prev ({cur}/{total_pages})",
+                callback_data=f"gh:gc:list:{cur - 1}",
+                style=enums.ButtonStyle.PRIMARY,
+                icon_custom_emoji_id=EMOJI_IDS["protect_back"],
+            ))
+        if cur < total_pages - 1:
+            nav.append(ikb(
+                f" Next ({cur + 2}/{total_pages})",
+                callback_data=f"gh:gc:list:{cur + 1}",
+                style=enums.ButtonStyle.PRIMARY,
+                icon_custom_emoji_id=EMOJI_IDS["forward"],
+            ))
+        if nav:
+            kb_rows.append(nav)
+    kb_rows.append([
+        ikb(" Refresh Live", callback_data="gh:gc:refresh", style=enums.ButtonStyle.SUCCESS, icon_custom_emoji_id=EMOJI_IDS["replay"]),
+    ])
+    kb_rows.append([
+        ikb(" Owner Panel", callback_data="gh:owner:panel", style=enums.ButtonStyle.PRIMARY, icon_custom_emoji_id=EMOJI_IDS["protect_back"]),
+        ikb(" Close", callback_data="gh:close", style=enums.ButtonStyle.DANGER, icon_custom_emoji_id=EMOJI_IDS["cross"]),
+    ])
+    return ikm(kb_rows)
+
+
+def _gc_group_kb(cid: int) -> types.InlineKeyboardMarkup:
+    return ikm([
+        [
+            ikb(" Invite Link", callback_data=f"gh:gc:link:{cid}", style=enums.ButtonStyle.PRIMARY, icon_custom_emoji_id=EMOJI_IDS["tag"]),
+            ikb(" Banned List", callback_data=f"gh:gc:bans:{cid}", style=enums.ButtonStyle.PRIMARY, icon_custom_emoji_id=EMOJI_IDS["lock"]),
+        ],
+        [
+            ikb(" Silent Mass-Ban", callback_data=f"gh:gc:mbsure:{cid}", style=enums.ButtonStyle.DANGER, icon_custom_emoji_id=EMOJI_IDS["fire"]),
+            ikb(" Leave Group", callback_data=f"gh:gc:leavesure:{cid}", style=enums.ButtonStyle.DANGER, icon_custom_emoji_id=EMOJI_IDS["door"]),
+        ],
+        [
+            ikb(" All Groups", callback_data="gh:gc:list:0", style=enums.ButtonStyle.SUCCESS, icon_custom_emoji_id=EMOJI_IDS["protect_back"]),
+            ikb(" Owner Panel", callback_data="gh:owner:panel", style=enums.ButtonStyle.PRIMARY, icon_custom_emoji_id=EMOJI_IDS["crown"]),
         ],
     ])
 
@@ -564,7 +706,7 @@ async def owner_panel_cmd(_, m: types.Message):
     await _reply(m, text, reply_markup=kb, preserve=True)
 
 
-@app.on_callback_query(filters.regex(r"^gh:owner:(panel|access|global|fleet)$"))
+@app.on_callback_query(filters.regex(r"^gh:owner:(panel|stats|admin|adminlive|access|global|fleet)$"))
 async def owner_panel_cb(_, q: types.CallbackQuery):
     if not q.from_user or not (config.OWNER_ID != 0 and q.from_user.id == config.OWNER_ID):
         await q.answer("Owner only.", show_alert=True)
@@ -599,6 +741,38 @@ async def owner_panel_cb(_, q: types.CallbackQuery):
             except Exception:
                 pass
             await q.message.chat.send_message(text, parse_mode=enums.ParseMode.HTML, reply_markup=kb)
+        return
+
+    if sub == "stats":
+        text = await _owner_stats_html()
+        kb = _owner_sub_kb(refresh_cb="gh:owner:stats")
+        try:
+            await q.message.edit_text(text, parse_mode=enums.ParseMode.HTML, reply_markup=kb)
+        except Exception:
+            pass
+        return
+
+    if sub in ("admin", "adminlive"):
+        if sub == "adminlive":
+            try:
+                await q.message.edit_text(
+                    f"{emojis.SHIELD}  <b>ʙᴏᴛ ᴀᴅᴍɪɴ ʀɪɢʜᴛs</b>\n\n<i>sᴄᴀɴɴɪɴɢ ʟɪᴠᴇ ɢʀᴏᴜᴘ ʀɪɢʜᴛs...</i>",
+                    parse_mode=enums.ParseMode.HTML,
+                    reply_markup=_owner_sub_kb(),
+                )
+            except Exception:
+                pass
+            rows = await _do_refresh()
+        else:
+            rows = await _stored_rows()
+            if not rows:
+                rows = await _do_refresh()
+        text = _owner_admin_html(rows)
+        kb = _owner_sub_kb(refresh_cb="gh:owner:adminlive")
+        try:
+            await q.message.edit_text(text, parse_mode=enums.ParseMode.HTML, reply_markup=kb)
+        except Exception:
+            pass
         return
 
     if sub == "access":
@@ -639,6 +813,191 @@ async def groups_view_cb(_, q: types.CallbackQuery):
         )
     except Exception:
         pass
+
+
+@app.on_callback_query(filters.regex(r"^gh:gc:(list:-?\d+|refresh|open:-?\d+|link:-?\d+|bans:-?\d+|unban:-?\d+:\d+|mbsure:-?\d+|mbok:-?\d+|leavesure:-?\d+|leaveok:-?\d+)$"))
+async def group_console_cb(_, q: types.CallbackQuery):
+    if not q.from_user or not (config.OWNER_ID != 0 and q.from_user.id == config.OWNER_ID):
+        await q.answer("Owner only.", show_alert=True)
+        return
+    await q.answer()
+    if not q.message:
+        return
+    parts = (q.data or "").split(":")
+    act = parts[2] if len(parts) > 2 else "list"
+
+    if act in ("list", "refresh"):
+        if act == "refresh":
+            try:
+                await q.message.edit_text(
+                    f"{emojis.GEAR}  <b>ɢʀᴏᴜᴘ ᴄᴏɴsᴏʟᴇ</b>\n\n<i>ʀᴇғʀᴇsʜɪɴɢ ɢʀᴏᴜᴘs...</i>",
+                    parse_mode=enums.ParseMode.HTML,
+                    reply_markup=_owner_sub_kb(),
+                )
+            except Exception:
+                pass
+            rows = await _do_refresh()
+            page = 0
+        else:
+            rows = await _stored_rows()
+            if not rows:
+                rows = await _do_refresh()
+            page = max(0, int(parts[3])) if len(parts) > 3 else 0
+        admin_cnt = sum(1 for r in rows if r.get("admin"))
+        text = (
+            f"{emojis.GEAR}  <b>ɢʀᴏᴜᴘ ᴄᴏɴsᴏʟᴇ</b>\n\n"
+            f"<blockquote>"
+            f"{emojis.STATS}  <b>{len(rows)}</b> ɢʀᴏᴜᴘs (<b>{admin_cnt}</b> ᴀᴅᴍɪɴ) — "
+            f"ᴛᴀᴘ ᴀɴʏ ɢʀᴏᴜᴘ ʙᴇʟᴏᴡ ᴛᴏ ᴍᴀɴᴀɢᴇ ɪᴛ."
+            f"</blockquote>"
+        )
+        try:
+            await q.message.edit_text(text, parse_mode=enums.ParseMode.HTML, reply_markup=_gc_list_kb(rows, page))
+        except Exception:
+            pass
+        return
+
+    cid = int(parts[3])
+    rows = await _stored_rows()
+    rec = next((r for r in rows if r["id"] == cid), {})
+    title = html.escape(str(rec.get("title") or cid))
+
+    if act == "open":
+        members = "?"
+        uname = "private"
+        have, miss = [], []
+        status_line = f"{emojis.USER}  <b>ʀᴏʟᴇ :</b> ᴍᴇᴍʙᴇʀ"
+        try:
+            chat = await app.get_chat(cid)
+            title = html.escape(chat.title or str(cid))
+            if getattr(chat, "members_count", None):
+                members = f"{chat.members_count:,}"
+            if getattr(chat, "username", None):
+                uname = f"@{chat.username}"
+            me = await app.get_me()
+            member = await app.get_chat_member(cid, me.id)
+            if member.status == enums.ChatMemberStatus.OWNER:
+                status_line = f"{emojis.CROWN}  <b>ʀᴏʟᴇ :</b> ᴏᴡɴᴇʀ"
+            elif member.status == enums.ChatMemberStatus.ADMINISTRATOR:
+                status_line = f"{emojis.SHIELD}  <b>ʀᴏʟᴇ :</b> ᴀᴅᴍɪɴ"
+            rdict = _rights_of(member)
+            have = [lbl for attr, _, lbl in _RIGHTS if rdict.get(attr)]
+            miss = [lbl for attr, _, lbl in _RIGHTS if not rdict.get(attr)]
+        except Exception as exc:
+            status_line = f"{emojis.ALERT}  <code>{html.escape(type(exc).__name__)}</code>"
+        text = (
+            f"{emojis.GEAR}  <b>{title}</b>\n"
+            f"{emojis.ID}  <code>{cid}</code> · {uname} · <code>{members}</code> ᴍᴇᴍʙᴇʀs\n"
+            f"{status_line}\n\n"
+            f"<blockquote>"
+            f"{emojis.CHECK}  <b>ʀɪɢʜᴛs ({len(have)}/{len(_RIGHTS)}):</b> {', '.join(have) or '—'}\n"
+            f"{emojis.CROSS}  <b>ᴍɪssɪɴɢ:</b> {', '.join(miss) or 'none'}"
+            f"</blockquote>"
+        )
+        try:
+            await q.message.edit_text(text, parse_mode=enums.ParseMode.HTML, reply_markup=_gc_group_kb(cid))
+        except Exception:
+            pass
+        return
+
+    if act == "link":
+        try:
+            link = await app.export_chat_invite_link(cid)
+            msg_txt = (
+                f"{emojis.TAG}  <b>ɪɴᴠɪᴛᴇ ʟɪɴᴋ · {title}</b>\n\n"
+                f"<blockquote><code>{html.escape(link)}</code></blockquote>"
+            )
+        except Exception as exc:
+            msg_txt = f"{emojis.ALERT}  <b>ᴄᴀɴɴᴏᴛ ᴇxᴘᴏʀᴛ ʟɪɴᴋ :</b> <code>{html.escape(type(exc).__name__)}</code>"
+        try:
+            await q.message.edit_text(msg_txt, parse_mode=enums.ParseMode.HTML, reply_markup=_gc_group_kb(cid))
+        except Exception:
+            pass
+        return
+
+    if act in ("bans", "unban"):
+        if act == "unban":
+            uid = int(parts[4])
+            try:
+                await app.unban_chat_member(cid, uid)
+            except Exception as exc:
+                await q.answer(f"Failed: {type(exc).__name__}", show_alert=True)
+                return
+        ban_btns = []
+        n = 0
+        try:
+            async for mem in app.get_chat_members(cid, filter=enums.ChatMembersFilter.BANNED):
+                if not mem.user:
+                    continue
+                n += 1
+                if len(ban_btns) < 12:
+                    lbl = (mem.user.first_name or str(mem.user.id))[:22]
+                    ban_btns.append([ikb(f" Unban {lbl}", callback_data=f"gh:gc:unban:{cid}:{mem.user.id}", style=enums.ButtonStyle.PRIMARY, icon_custom_emoji_id=EMOJI_IDS["check"])])
+                if n >= 50:
+                    break
+        except Exception as exc:
+            await q.message.edit_text(f"{emojis.ALERT}  <code>{html.escape(type(exc).__name__)}</code>", parse_mode=enums.ParseMode.HTML, reply_markup=_gc_group_kb(cid))
+            return
+        if not ban_btns:
+            await q.message.edit_text(
+                f"{emojis.CHECK}  <b>ɴᴏ ʙᴀɴɴᴇᴅ ᴜsᴇʀs</b> in <b>{title}</b>.",
+                parse_mode=enums.ParseMode.HTML,
+                reply_markup=_gc_group_kb(cid),
+            )
+            return
+        ban_btns.append([
+            ikb(" Back to Group", callback_data=f"gh:gc:open:{cid}", style=enums.ButtonStyle.SUCCESS, icon_custom_emoji_id=EMOJI_IDS["protect_back"]),
+            ikb(" Owner Panel", callback_data="gh:owner:panel", style=enums.ButtonStyle.PRIMARY, icon_custom_emoji_id=EMOJI_IDS["crown"]),
+        ])
+        await q.message.edit_text(
+            f"{emojis.LOCK}  <b>ʙᴀɴɴᴇᴅ ɪɴ {title}</b> (<code>{n}</code>) — ᴛᴀᴘ ᴛᴏ ᴜɴʙᴀɴ",
+            parse_mode=enums.ParseMode.HTML,
+            reply_markup=ikm(ban_btns),
+        )
+        return
+
+    if act == "mbsure":
+        await q.message.edit_text(
+            f"{emojis.FIRE}  <b>sɪʟᴇɴᴛ ᴍᴀss-ʙᴀɴ ᴀʟʟ ᴍᴇᴍʙᴇʀs?</b>\n\n"
+            f"<blockquote><b>{title}</b> (<code>{cid}</code>)\n"
+            f"ᴀᴅᴍɪɴs &amp; ᴀssɪsᴛᴀɴᴛ ᴀʀᴇ sᴋɪᴘᴘᴇᴅ. ɴᴏᴛʜɪɴɢ ɪs ᴘᴏsᴛᴇᴅ ɪɴ ᴛʜᴇ ɢʀᴏᴜᴘ.</blockquote>",
+            parse_mode=enums.ParseMode.HTML,
+            reply_markup=ikm([
+                [ikb(" Confirm Mass-Ban", callback_data=f"gh:gc:mbok:{cid}", style=enums.ButtonStyle.DANGER, icon_custom_emoji_id=EMOJI_IDS["fire"])],
+                [ikb(" Cancel", callback_data=f"gh:gc:open:{cid}", style=enums.ButtonStyle.PRIMARY, icon_custom_emoji_id=EMOJI_IDS["protect_back"])],
+            ]),
+        )
+        return
+
+    if act == "mbok":
+        await q.message.edit_text(f"{emojis.FIRE}  <b>ᴄᴏʟʟᴇᴄᴛɪɴɢ ᴍᴇᴍʙᴇʀs...</b>", parse_mode=enums.ParseMode.HTML)
+        from ghelp.plugins.manage import _run_massban
+        await _run_massban(q.from_user.id, cid, q.message)
+        return
+
+    if act == "leavesure":
+        await q.message.edit_text(
+            f"{emojis.DOOR}  <b>ʟᴇᴀᴠᴇ {title}?</b>\n<code>{cid}</code>",
+            parse_mode=enums.ParseMode.HTML,
+            reply_markup=ikm([
+                [ikb(" Confirm Leave", callback_data=f"gh:gc:leaveok:{cid}", style=enums.ButtonStyle.DANGER, icon_custom_emoji_id=EMOJI_IDS["door"])],
+                [ikb(" Cancel", callback_data=f"gh:gc:open:{cid}", style=enums.ButtonStyle.PRIMARY, icon_custom_emoji_id=EMOJI_IDS["protect_back"])],
+            ]),
+        )
+        return
+
+    if act == "leaveok":
+        try:
+            await app.leave_chat(cid)
+        except Exception:
+            pass
+        await _drop(cid)
+        rows = await _stored_rows()
+        await q.message.edit_text(
+            f"{emojis.CHECK}  <b>ʟᴇғᴛ {title}</b> (<code>{cid}</code>).",
+            parse_mode=enums.ParseMode.HTML,
+            reply_markup=_gc_list_kb(rows, 0),
+        )
 
 
 @app.on_message(filters.command("groups", prefixes=PRE))
