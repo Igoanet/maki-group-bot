@@ -25,6 +25,8 @@ from pyrogram.errors import FloodWait
 
 from ghelp import app, logger
 from ghelp.config import config
+from ghelp.emojis import EMOJI_IDS
+from ghelp.helpers import ikb, ikm
 
 PRE = ["/", "!", "?", "."]
 
@@ -41,10 +43,21 @@ def _is_owner(m: types.Message) -> bool:
 
 
 def _kb(rows):
-    return types.InlineKeyboardMarkup(
-        [[types.InlineKeyboardButton(t, callback_data=d) for t, d in row]
-         for row in rows]
-    )
+    out = []
+    for row in rows:
+        btns = []
+        for t, d in row:
+            style = enums.ButtonStyle.DANGER if d.startswith("og:mb:") else enums.ButtonStyle.PRIMARY
+            icon = EMOJI_IDS["fire"] if d.startswith("og:mb:") else (
+                EMOJI_IDS["tag"] if d.startswith("og:link:") else EMOJI_IDS["shield"]
+            )
+            btns.append(ikb(f" {t}", callback_data=d, style=style, icon_custom_emoji_id=icon))
+        out.append(btns)
+    out.append([
+        ikb(" Owner Panel", callback_data="gh:owner:panel", style=enums.ButtonStyle.SUCCESS, icon_custom_emoji_id=EMOJI_IDS["crown"]),
+        ikb(" Close", callback_data="gh:close", style=enums.ButtonStyle.DANGER, icon_custom_emoji_id=EMOJI_IDS["cross"]),
+    ])
+    return ikm(out)
 
 
 async def _dm(owner_id: int, text: str, markup=None):

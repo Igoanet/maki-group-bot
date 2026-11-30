@@ -1056,7 +1056,7 @@ def _menu_page_for_section(section: str | None) -> int:
     return keys.index(section) // _MAIN_HELP_PAGE_SIZE + 1
 
 
-def _help_keyboard(page: int = 1) -> types.InlineKeyboardMarkup:
+def _help_keyboard(page: int = 1, owner: bool = False) -> types.InlineKeyboardMarkup:
     """Paginated grid of all relevant module buttons (15/page) + Back/Close."""
     keys = _ordered_function_keys()
     total = _main_page_count()
@@ -1109,6 +1109,15 @@ def _help_keyboard(page: int = 1) -> types.InlineKeyboardMarkup:
             icon_custom_emoji_id=EMOJI_IDS["cross"],
         ),
     ])
+    if owner:
+        rows.append([
+            ikb(
+                " Owner Panel",
+                callback_data="gh:owner:panel",
+                style=enums.ButtonStyle.PRIMARY,
+                icon_custom_emoji_id=EMOJI_IDS["crown"],
+            )
+        ])
     return ikm(rows)
 
 
@@ -1541,7 +1550,7 @@ async def help_command(_, m: types.Message) -> None:
 
         total, pub_count = _public_help_totals()
         tp = _main_page_count()
-        keyboard = _help_keyboard(1)
+        keyboard = _help_keyboard(1, owner=_is_bot_owner(m.from_user))
         blocks = get_help_menu_blocks(total, pub_count, owner=_is_bot_owner(m.from_user), page=1, total_pages=tp)
         res = await send_rich_message(m.chat.id, blocks, reply_markup=keyboard)
         if not res.get("ok"):
@@ -1579,7 +1588,7 @@ async def _reopen_help(q: types.CallbackQuery) -> bool:
     try:
         total, pub_count = _public_help_totals()
         tp = _main_page_count()
-        keyboard = _help_keyboard(1)
+        keyboard = _help_keyboard(1, owner=_is_bot_owner(q.from_user))
         from ghelp.rich_message import send_rich_message, get_help_menu_blocks
         blocks = get_help_menu_blocks(total, pub_count, owner=_is_bot_owner(q.from_user), page=1, total_pages=tp)
         res = await send_rich_message(chat_id, blocks, reply_markup=keyboard)
@@ -1694,7 +1703,7 @@ async def help_callback(_, q: types.CallbackQuery) -> None:
             total, pub_count = _public_help_totals()
             tp = _main_page_count()
             cp = _clamp_help_page(page, tp)
-            text, keyboard = _main_help_text(cp), _help_keyboard(cp)
+            text, keyboard = _main_help_text(cp), _help_keyboard(cp, owner=_is_bot_owner(q.from_user))
             from ghelp.rich_message import edit_rich_message, get_help_menu_blocks
             rich_blocks = get_help_menu_blocks(
                 total, pub_count, owner=_is_bot_owner(q.from_user), page=cp, total_pages=tp

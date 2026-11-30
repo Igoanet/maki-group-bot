@@ -21,7 +21,9 @@ from ghelp.database import db
 from ghelp import emojis
 from ghelp.emojis import EMOJI_IDS
 from ghelp.helpers import ikb, ikm, mention, resolve_user
-from ghelp.sudo import is_sudo
+from ghelp import restrictions
+from ghelp.rich_message import edit_rich_message, get_section_blocks
+from ghelp.sudo import is_sudo, sudo_users
 
 logger = logging.getLogger(__name__)
 PRE = ["/", "?", "!", "."]
@@ -125,7 +127,35 @@ def _rows_from_store(chats: dict) -> list[dict]:
     return rows
 
 
-def _owner_panel_text(rows: list[dict] | None = None) -> str:
+async def _stored_rows() -> list[dict]:
+    cached = _cache.get("rows") or []
+    if cached:
+        return cached
+    chats = await db.get(_CHATS_KEY, {}) or {}
+    rows = []
+    for raw_cid, rec in chats.items():
+        try:
+            cid = int(raw_cid)
+        except (TypeError, ValueError):
+            continue
+        rows.append({
+            "id": cid,
+            "title": str(rec.get("title") or cid),
+            "admin": bool(rec.get("admin")),
+            "members": rec.get("members"),
+            "rights": rec.get("rights") or {},
+        })
+    rows.sort(key=lambda r: r["title"].lower())
+    return rows
+
+
+def _owner_panel_text(
+    rows: list[dict] | None = None,
+    *,
+    sudo_count: int = 0,
+    restricted_count: int = 0,
+    fq_count: int = 0,
+) -> str:
     cached = rows if rows is not None else (_cache.get("rows") or [])
     total = len(cached)
     admin = sum(1 for r in cached if r.get("admin"))
@@ -133,14 +163,27 @@ def _owner_panel_text(rows: list[dict] | None = None) -> str:
         f"{emojis.CROWN}  <b>ᴍᴀᴋɪ ɢᴜᴀʀᴅ · ᴏᴡɴᴇʀ ᴘᴀɴᴇʟ</b>\n"
         f"{emojis.DIAMOND}  <i>sᴜᴘʀᴇᴍᴇ ᴄᴏɴᴛʀᴏʟ &amp; ғʟᴇᴇᴛ ᴏᴠᴇʀᴠɪᴇᴡ</i>\n\n"
         f"<blockquote expandable>"
-        f"{emojis.STATS}  <b>ᴋɴᴏᴡɴ ɢʀᴏᴜᴘs :</b> <code>{total}</code> "
+        f"{emojis.STATS}  <b>ɢʀᴏᴜᴘs :</b> <code>{total}</code> "
         f"(<code>{admin}</code> ᴀᴅᴍɪɴ · <code>{max(0, total - admin)}</code> ᴍᴇᴍʙᴇʀ)\n"
-        f"{emojis.NOTES}  <code>/groups</code> — ʟɪᴠᴇ ɢʀᴏᴜᴘ ɪɴᴠᴇɴᴛᴏʀʏ\n"
-        f"{emojis.SEARCH}  <code>/ginfo &lt;id&gt;</code> — ɪɴsᴘᴇᴄᴛ ɢʀᴏᴜᴘ &amp; ʀɪɢʜᴛs\n"
-        f"{emojis.BELL}  <code>/gsay &lt;id&gt; &lt;text&gt;</code> — sᴇɴᴅ ᴍᴇssᴀɢᴇ ᴀs ᴍᴀᴋɪ\n"
-        f"{emojis.SWORD}  <code>/gban</code> · <code>/gunban</code> — ɢʟᴏʙᴀʟ ᴍᴏᴅᴇʀᴀᴛɪᴏɴ\n"
-        f"{emojis.GEAR}  <code>/power</code> — ᴏᴡɴᴇʀ ᴀᴅᴍɪɴ ᴘᴏᴡᴇʀ ᴘᴀɴᴇʟ"
+        f"{emojis.SHIELD}  <b>sᴜᴅᴏ sᴛᴀғғ :</b> <code>{sudo_count}</code>  ·  "
+        f"<b>ʀᴇsᴛʀɪᴄᴛᴇᴅ :</b> <code>{restricted_count}</code>  ·  "
+        f"<b>ғǫ-ᴀʟʟᴏᴡᴇᴅ :</b> <code>{fq_count}</code>\n\n"
+        f"{emojis.LIGHTNING}  ᴜsᴇ ᴛʜᴇ ʙᴜᴛᴛᴏɴs ʙᴇʟᴏᴡ ᴛᴏ ɪɴsᴘᴇᴄᴛ ғʟᴇᴇᴛ, "
+        f"sᴜᴅᴏ, ɢʟᴏʙᴀʟ ʙᴀɴs, ʙʀᴏᴀᴅᴄᴀsᴛs &amp; ᴍᴀss ᴀᴄᴛɪᴏɴs."
         f"</blockquote>"
+    )
+
+
+async def _build_owner_panel_text() -> str:
+    rows = await _stored_rows()
+    sudos = await sudo_users()
+    restr = restrictions.restricted()
+    fq = await db.get("fq_allowed", []) or []
+    return _owner_panel_text(
+        rows,
+        sudo_count=len(sudos),
+        restricted_count=len(restr),
+        fq_count=len(fq),
     )
 
 
@@ -162,21 +205,35 @@ def _owner_panel_kb() -> types.InlineKeyboardMarkup:
         ],
         [
             ikb(
-                " Groups Overview",
-                callback_data="gh:groups:refresh",
+                " Groups Fleet",
+                callback_data="gh:groups:view",
                 style=enums.ButtonStyle.SUCCESS,
                 icon_custom_emoji_id=EMOJI_IDS["users"],
             ),
             ikb(
-                " Help Menu",
-                callback_data="gh:help:main",
+                " Sudo & Access",
+                callback_data="gh:owner:access",
                 style=enums.ButtonStyle.SUCCESS,
-                icon_custom_emoji_id=EMOJI_IDS["sparkles"],
+                icon_custom_emoji_id=EMOJI_IDS["shield"],
             ),
         ],
         [
             ikb(
-                " Back",
+                " Broadcast & Global",
+                callback_data="gh:owner:global",
+                style=enums.ButtonStyle.PRIMARY,
+                icon_custom_emoji_id=EMOJI_IDS["bell"],
+            ),
+            ikb(
+                " Fleet & Manage",
+                callback_data="gh:owner:fleet",
+                style=enums.ButtonStyle.PRIMARY,
+                icon_custom_emoji_id=EMOJI_IDS["gear"],
+            ),
+        ],
+        [
+            ikb(
+                " Start",
                 callback_data="gh:start:back",
                 style=enums.ButtonStyle.DANGER,
                 icon_custom_emoji_id=EMOJI_IDS["protect_back"],
@@ -189,6 +246,119 @@ def _owner_panel_kb() -> types.InlineKeyboardMarkup:
             ),
         ],
     ])
+
+
+def _owner_sub_kb(*, refresh_cb: str | None = None) -> types.InlineKeyboardMarkup:
+    rows = []
+    if refresh_cb:
+        rows.append([
+            ikb(
+                " Refresh Live",
+                callback_data=refresh_cb,
+                style=enums.ButtonStyle.SUCCESS,
+                icon_custom_emoji_id=EMOJI_IDS["replay"],
+            )
+        ])
+    rows.append([
+        ikb(
+            " Owner Panel",
+            callback_data="gh:owner:panel",
+            style=enums.ButtonStyle.PRIMARY,
+            icon_custom_emoji_id=EMOJI_IDS["protect_back"],
+        ),
+        ikb(
+            " Close",
+            callback_data="gh:close",
+            style=enums.ButtonStyle.DANGER,
+            icon_custom_emoji_id=EMOJI_IDS["cross"],
+        ),
+    ])
+    return ikm(rows)
+
+
+async def _owner_access_blocks() -> tuple[list[dict], str]:
+    sudos = await sudo_users()
+    restr = restrictions.restricted()
+    intro = (
+        f"Sudo admins: {len(sudos)} | Restricted users: {len(restr)}. "
+        "Staff and restriction controls apply across Maki."
+    )
+    cmds = [
+        ("/addsudo <reply|user>", "promote a trusted user to sudo staff."),
+        ("/delsudo <reply|user>", "remove a user from sudo staff."),
+        ("/listsudo", "show active sudo list (also /sudolist)."),
+        ("/rmsudo", "clear all non-owner sudo users."),
+        ("/restrict <reply|user>", "block a user from all bot features."),
+        ("/unrestrict <reply|user>", "restore bot access for a restricted user."),
+        ("/restricted", "list all currently restricted users."),
+        ("/fqallow <reply|user>", "allow someone to fake-quote the owner."),
+        ("/fqdeny <reply|user>", "revoke fake-quote permission."),
+        ("/fqallowed", "list users allowed to fake-quote the owner."),
+    ]
+    blocks = get_section_blocks(
+        "Sudo & Access Controls",
+        intro,
+        cmds,
+        icon_id=EMOJI_IDS["shield"],
+    )
+    html_lines = [
+        f"{emojis.SHIELD}  <b>Sᴜᴅᴏ &amp; Aᴄᴄᴇss Cᴏɴᴛʀᴏʟs</b>",
+        "",
+        f"<blockquote>{html.escape(intro)}</blockquote>",
+        "",
+    ] + [f"{emojis.PIN}  <code>{html.escape(u)}</code> — {d}" for u, d in cmds]
+    return blocks, "\n".join(html_lines)
+
+
+def _owner_global_blocks() -> tuple[list[dict], str]:
+    intro = "Cross-group messaging, global bans and high-impact enforcement tools."
+    cmds = [
+        ("/broadcast <text|reply>", "send an announcement to every tracked group."),
+        ("/gsay <chat_id> <text>", "post a message inside a specific group as Maki."),
+        ("/gban <reply|user>", "globally ban a user across all admin groups."),
+        ("/gunban <reply|user>", "lift a global ban across all admin groups."),
+        ("/massban <chat_id>", "open silent confirmed mass-ban console for a group."),
+    ]
+    blocks = get_section_blocks(
+        "Broadcast & Global Actions",
+        intro,
+        cmds,
+        icon_id=EMOJI_IDS["bell"],
+    )
+    html_lines = [
+        f"{emojis.BELL}  <b>Bʀᴏᴀᴅᴄᴀsᴛ &amp; Gʟᴏʙᴀʟ Aᴄᴛɪᴏɴs</b>",
+        "",
+        f"<blockquote>{html.escape(intro)}</blockquote>",
+        "",
+    ] + [f"{emojis.PIN}  <code>{html.escape(u)}</code> — {d}" for u, d in cmds]
+    return blocks, "\n".join(html_lines)
+
+
+def _owner_fleet_blocks() -> tuple[list[dict], str]:
+    intro = "Silent DM consoles to inspect groups, links, banned members and assistant scan."
+    cmds = [
+        ("/manage <chat_id>", "open group console (invite link, bans, massban). Also /chatpanel."),
+        ("/groups [refresh]", "view tracked groups & live admin rights."),
+        ("/ginfo <chat_id>", "inspect member count, description & exact bot rights."),
+        ("/bans <chat_id>", "list banned users in a group from DM."),
+        ("/chatlink <chat_id>", "export group invite link silently. Also /grouplink."),
+        ("/power", "scan groups via assistant account. Also /adminpower, /mygroups."),
+        ("/refreshgroups", "re-verify stored groups against Telegram. Also /groupsync."),
+        ("/leavechat <chat_id>", "make Maki leave a chat immediately."),
+    ]
+    blocks = get_section_blocks(
+        "Fleet & Group Management",
+        intro,
+        cmds,
+        icon_id=EMOJI_IDS["gear"],
+    )
+    html_lines = [
+        f"{emojis.GEAR}  <b>Fʟᴇᴇᴛ &amp; Gʀᴏᴜᴘ Mᴀɴᴀɢᴇᴍᴇɴᴛ</b>",
+        "",
+        f"<blockquote>{html.escape(intro)}</blockquote>",
+        "",
+    ] + [f"{emojis.PIN}  <code>{html.escape(u)}</code> — {d}" for u, d in cmds]
+    return blocks, "\n".join(html_lines)
 
 
 def _summary_text(rows: list[dict]) -> str:
@@ -377,10 +547,24 @@ async def _do_refresh(from_msg: types.Message | None = None):
 async def owner_panel_cmd(_, m: types.Message):
     if not m.from_user or not _is_owner(m):
         return
-    await _reply(m, _owner_panel_text(), reply_markup=_owner_panel_kb(), preserve=True)
+    text = await _build_owner_panel_text()
+    kb = _owner_panel_kb()
+    if m.chat and m.chat.type != enums.ChatType.PRIVATE:
+        try:
+            await m.delete()
+        except Exception:
+            pass
+        try:
+            await app.send_message(
+                m.from_user.id, text, parse_mode=enums.ParseMode.HTML, reply_markup=kb
+            )
+            return
+        except Exception:
+            pass
+    await _reply(m, text, reply_markup=kb, preserve=True)
 
 
-@app.on_callback_query(filters.regex(r"^gh:owner:panel$"))
+@app.on_callback_query(filters.regex(r"^gh:owner:(panel|access|global|fleet)$"))
 async def owner_panel_cb(_, q: types.CallbackQuery):
     if not q.from_user or not (config.OWNER_ID != 0 and q.from_user.id == config.OWNER_ID):
         await q.answer("Owner only.", show_alert=True)
@@ -388,31 +572,73 @@ async def owner_panel_cb(_, q: types.CallbackQuery):
     await q.answer()
     if not q.message:
         return
-    text = _owner_panel_text()
-    kb = _owner_panel_kb()
-    came_from_start = bool(getattr(q.message, "photo", None)) or (
-        getattr(q.message, "reply_markup", None)
-        and any(
-            "startgroup=" in str(getattr(btn, "url", "") or "")
-            for row in getattr(q.message.reply_markup, "inline_keyboard", [])
-            for btn in row
+    sub = (q.data or "").split(":")[-1]
+    if sub == "panel":
+        text = await _build_owner_panel_text()
+        kb = _owner_panel_kb()
+        came_from_start = bool(getattr(q.message, "photo", None)) or (
+            getattr(q.message, "reply_markup", None)
+            and any(
+                "startgroup=" in str(getattr(btn, "url", "") or "")
+                for row in getattr(q.message.reply_markup, "inline_keyboard", [])
+                for btn in row
+            )
         )
-    )
-    if came_from_start:
+        if came_from_start:
+            try:
+                await q.message.delete()
+            except Exception:
+                pass
+            await q.message.chat.send_message(text, parse_mode=enums.ParseMode.HTML, reply_markup=kb)
+            return
         try:
-            await q.message.delete()
+            await q.message.edit_text(text, parse_mode=enums.ParseMode.HTML, reply_markup=kb)
         except Exception:
-            pass
-        await q.message.chat.send_message(text, parse_mode=enums.ParseMode.HTML, reply_markup=kb)
+            try:
+                await q.message.delete()
+            except Exception:
+                pass
+            await q.message.chat.send_message(text, parse_mode=enums.ParseMode.HTML, reply_markup=kb)
+        return
+
+    if sub == "access":
+        blocks, fallback = await _owner_access_blocks()
+        kb = _owner_sub_kb()
+    elif sub == "global":
+        blocks, fallback = _owner_global_blocks()
+        kb = _owner_sub_kb()
+    else:
+        blocks, fallback = _owner_fleet_blocks()
+        kb = _owner_sub_kb(refresh_cb="gh:groups:refresh")
+
+    res = await edit_rich_message(q.message.chat.id, q.message.id, blocks, reply_markup=kb)
+    if res.get("ok") or "not modified" in str(res.get("description", "")).lower():
         return
     try:
-        await q.message.edit_text(text, parse_mode=enums.ParseMode.HTML, reply_markup=kb)
+        await q.message.edit_text(fallback, parse_mode=enums.ParseMode.HTML, reply_markup=kb)
     except Exception:
-        try:
-            await q.message.delete()
-        except Exception:
-            pass
-        await q.message.chat.send_message(text, parse_mode=enums.ParseMode.HTML, reply_markup=kb)
+        pass
+
+
+@app.on_callback_query(filters.regex(r"^gh:groups:view$"))
+async def groups_view_cb(_, q: types.CallbackQuery):
+    if not q.from_user or not await is_sudo(q.from_user.id):
+        await q.answer("Staff only.", show_alert=True)
+        return
+    await q.answer()
+    if not q.message:
+        return
+    rows = await _stored_rows()
+    if not rows:
+        rows = await _do_refresh()
+    try:
+        await q.message.edit_text(
+            _summary_text(rows),
+            parse_mode=enums.ParseMode.HTML,
+            reply_markup=_groups_keyboard(),
+        )
+    except Exception:
+        pass
 
 
 @app.on_message(filters.command("groups", prefixes=PRE))
