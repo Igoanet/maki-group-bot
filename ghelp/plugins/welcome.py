@@ -137,6 +137,10 @@ async def welcome_command(_, m: types.Message) -> None:
             context, _ = _safe_context(m.chat, m.from_user)
             await send_saved(m, settings.get("welcome_text") or DEFAULT_WELCOME, context)
             return
+        if not arg:
+            from ghelp.plugins.settings_hub import send_panel
+            await send_panel(m, "welcome")
+            return
         state = "enabled" if settings.get("welcome_on") else "disabled"
         await m.reply_text(
             f"Welcome messages are <b>{state}</b>.\n"

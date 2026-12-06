@@ -6,7 +6,7 @@ import time
 
 from pyrogram import StopPropagation, enums, filters, raw, types, utils
 
-from ghelp import app
+from ghelp import app, emojis
 from ghelp.approval_trust import is_exempt
 import hashlib
 import json
@@ -14,6 +14,7 @@ from collections import OrderedDict
 
 from ghelp.selfdel import autodel_reply
 from ghelp.database import db
+from ghelp.emojis import EMOJI_IDS
 from ghelp.helpers import has_right, concise_bot_text, ikb, ikm, is_admin, require_admin, safe_restrict
 from ghelp.plugins.admin import _muted_permissions, apply_warn
 
@@ -48,22 +49,110 @@ async def _reply(message: types.Message, text: str, **kwargs):
     )
 
 
-def _keyboard(locked: set[str]) -> types.InlineKeyboardMarkup:
+_LOCKS_PAGE_SIZE = 14
+
+
+def _keyboard(
+    locked: set[str],
+    page: int = 0,
+    back_cb: str | None = None,
+    media_on: bool | None = None,
+) -> types.InlineKeyboardMarkup:
+    total_pages = max(1, (len(LOCK_TYPES) + _LOCKS_PAGE_SIZE - 1) // _LOCKS_PAGE_SIZE)
+    page = max(0, min(int(page), total_pages - 1))
+    from_cfg = 1 if back_cb else 0
+    slice_types = LOCK_TYPES[page * _LOCKS_PAGE_SIZE:(page + 1) * _LOCKS_PAGE_SIZE]
+
     buttons = []
-    for lock_type in LOCK_TYPES:
+    for lock_type in slice_types:
         active = lock_type in locked
         buttons.append(
             ikb(
-                f"{'Locked' if active else 'Unlocked'} {lock_type}",
-                callback_data=f"gh:lock:t:{lock_type}",
+                f" {lock_type}",
+                callback_data=f"gh:lock:t:{lock_type}:{page}:{from_cfg}",
                 style=(
                     enums.ButtonStyle.DANGER
                     if active
                     else enums.ButtonStyle.PRIMARY
                 ),
+                icon_custom_emoji_id=EMOJI_IDS["lock"] if active else EMOJI_IDS["key"],
             )
         )
-    return ikm([buttons[i:i + 2] for i in range(0, len(buttons), 2)])
+    rows = [buttons[i:i + 2] for i in range(0, len(buttons), 2)]
+
+    if media_on is None:
+        media_on = set(_MEDIA_DELETE_LOCKS) <= locked
+    rows.append([
+        ikb(
+            f" Media Delete: {'ON' if media_on else 'OFF'}",
+            callback_data=f"gh:lock:md:{page}:{from_cfg}",
+            style=enums.ButtonStyle.SUCCESS if media_on else enums.ButtonStyle.PRIMARY,
+            icon_custom_emoji_id=EMOJI_IDS["trash"],
+        )
+    ])
+    rows.append([
+        ikb(
+            " Prev",
+            callback_data=f"gh:lock:p:{(page - 1) % total_pages}:{from_cfg}",
+            style=enums.ButtonStyle.PRIMARY,
+            icon_custom_emoji_id=EMOJI_IDS["back"],
+        ),
+        ikb(
+            f" {page + 1}/{total_pages}",
+            callback_data=f"gh:lock:p:{page}:{from_cfg}",
+            icon_custom_emoji_id=EMOJI_IDS["notes"],
+        ),
+        ikb(
+            " Next",
+            callback_data=f"gh:lock:p:{(page + 1) % total_pages}:{from_cfg}",
+            style=enums.ButtonStyle.PRIMARY,
+            icon_custom_emoji_id=EMOJI_IDS["forward"],
+        ),
+    ])
+    nav = []
+    if back_cb:
+        nav.append(ikb(
+            " Back",
+            callback_data=back_cb,
+            style=enums.ButtonStyle.PRIMARY,
+            icon_custom_emoji_id=EMOJI_IDS["back"],
+        ))
+    else:
+        nav.append(ikb(
+            " Settings",
+            callback_data="gh:cfg:main",
+            style=enums.ButtonStyle.PRIMARY,
+            icon_custom_emoji_id=EMOJI_IDS["gear"],
+        ))
+    nav.append(ikb(
+        " Close",
+        callback_data="gh:close",
+        style=enums.ButtonStyle.DANGER,
+        icon_custom_emoji_id=EMOJI_IDS["cross"],
+    ))
+    rows.append(nav)
+    return ikm(rows)
+
+
+def render_locks_panel(
+    chat_title: str,
+    settings: dict,
+    page: int = 0,
+    back_cb: str | None = None,
+) -> tuple[str, types.InlineKeyboardMarkup]:
+    locked = set(settings.get("locks", []))
+    media_state = _media_delete_state(settings)
+    active_list = ", ".join(f"<code>{html.escape(x)}</code>" for x in sorted(locked)) if locked else "<i>None</i>"
+    total_pages = max(1, (len(LOCK_TYPES) + _LOCKS_PAGE_SIZE - 1) // _LOCKS_PAGE_SIZE)
+    page = max(0, min(int(page), total_pages - 1))
+    media_label = {"on": "ON", "part": "PARTIAL", "off": "OFF"}[media_state]
+    text = (
+        f"<b>{emojis.LOCK}  {html.escape(chat_title or 'Group')} · ᴄᴏɴᴛᴇɴᴛ ʟᴏᴄᴋs</b>\n"
+        f"<blockquote>{emojis.PIN}  <b>Active:</b> {len(locked)}/{len(LOCK_TYPES)}  ·  <b>Media Delete:</b> {media_label}  ·  <b>Page:</b> {page + 1}/{total_pages}\n"
+        f"{emojis.KEY}  Red = Locked · Blue = Open</blockquote>\n"
+        f"<blockquote expandable>{emojis.NOTES}  <b>Locked now:</b> {active_list}</blockquote>"
+    )
+    return text, _keyboard(locked, page=page, back_cb=back_cb, media_on=(media_state == "on"))
 
 
 def _requested(message: types.Message) -> list[str]:
@@ -249,14 +338,83 @@ async def show_locks(_, message: types.Message):
         return
     try:
         settings = await db.get_chat(message.chat.id)
-        locked = set(settings.get("locks", []))
-        await _reply(
-            message,
-            "<b>Content locks</b>\nTap a type to toggle it.",
-            reply_markup=_keyboard(locked),
-        )
+        text, kb = render_locks_panel(message.chat.title or "Group", settings, page=0)
+        await _reply(message, text, reply_markup=kb)
     except Exception:
         await _reply(message, "Could not load content locks.")
+
+
+async def _resolve_lock_target(message: types.Message, uid: int) -> tuple[int | None, str]:
+    if message.chat.type != enums.ChatType.PRIVATE:
+        return message.chat.id, message.chat.title or str(message.chat.id)
+    from ghelp.plugins.connect import resolve_chat
+    cid, title = await resolve_chat(uid)
+    return cid, title or "Connected Group"
+
+
+@app.on_callback_query(filters.regex(r"^gh:lock:p:"))
+async def paginate_locks(_, callback: types.CallbackQuery):
+    message = callback.message
+    if not message or not callback.from_user:
+        return await callback.answer("Unavailable.", show_alert=True)
+    cid, title = await _resolve_lock_target(message, callback.from_user.id)
+    if cid is None:
+        return await callback.answer("No group connected.", show_alert=True)
+    if not await has_right(cid, callback.from_user.id, "can_delete_messages"):
+        return await callback.answer("You need the Delete messages admin right.", show_alert=True)
+    parts = callback.data.removeprefix("gh:lock:p:").split(":")
+    try:
+        page = int(parts[0])
+    except ValueError:
+        page = 0
+    back_cb = "gh:cfg:main" if len(parts) > 1 and parts[1] == "1" else None
+    settings = await db.get_chat(cid)
+    text, kb = render_locks_panel(title, settings, page=page, back_cb=back_cb)
+    try:
+        await message.edit_text(concise_bot_text(text), parse_mode=enums.ParseMode.HTML, reply_markup=kb)
+    except Exception:
+        pass
+    await callback.answer()
+
+
+@app.on_callback_query(filters.regex(r"^gh:lock:md:"))
+async def toggle_mediadelete_cb(_, callback: types.CallbackQuery):
+    message = callback.message
+    if not message or not callback.from_user:
+        return await callback.answer("Unavailable.", show_alert=True)
+    cid, title = await _resolve_lock_target(message, callback.from_user.id)
+    if cid is None:
+        return await callback.answer("No group connected.", show_alert=True)
+    if not await has_right(cid, callback.from_user.id, "can_delete_messages"):
+        return await callback.answer("You need the Delete messages admin right.", show_alert=True)
+    parts = callback.data.removeprefix("gh:lock:md:").split(":")
+    try:
+        page = int(parts[0])
+    except ValueError:
+        page = 0
+    back_cb = "gh:cfg:main" if len(parts) > 1 and parts[1] == "1" else None
+    try:
+        settings = await db.get_chat(cid)
+        locked = set(settings.get("locks", []))
+        turning_on = not (set(_MEDIA_DELETE_LOCKS) <= locked)
+        if turning_on:
+            locked.update(_MEDIA_DELETE_LOCKS)
+            actions = {
+                k: ({**v, "action": "del"} if k in _MEDIA_DELETE_LOCKS and isinstance(v, dict) else v)
+                for k, v in (settings.get("lock_actions") or {}).items()
+            }
+            await db.update_chat(cid, locks=sorted(locked), lock_actions=actions)
+            answer = "Media Delete: ON"
+        else:
+            locked.difference_update(_MEDIA_DELETE_LOCKS)
+            await db.update_chat(cid, locks=sorted(locked))
+            answer = "Media Delete: OFF"
+        settings = await db.get_chat(cid)
+        text, kb = render_locks_panel(title, settings, page=page, back_cb=back_cb)
+        await message.edit_text(concise_bot_text(text), parse_mode=enums.ParseMode.HTML, reply_markup=kb)
+        await callback.answer(answer)
+    except Exception:
+        await callback.answer("Could not update media delete.", show_alert=True)
 
 
 @app.on_callback_query(filters.regex(r"^gh:lock:t:"))
@@ -265,20 +423,29 @@ async def toggle_lock(_, callback: types.CallbackQuery):
     if not message or not callback.from_user:
         await callback.answer("Unavailable.", show_alert=True)
         return
-    if not await has_right(message.chat.id, callback.from_user.id,
-                           "can_delete_messages"):
+    cid, title = await _resolve_lock_target(message, callback.from_user.id)
+    if cid is None:
+        await callback.answer("No group connected.", show_alert=True)
+        return
+    if not await has_right(cid, callback.from_user.id, "can_delete_messages"):
         await callback.answer("You need the Delete messages admin right.",
                               show_alert=True)
         return
-    lock_type = callback.data.removeprefix("gh:lock:t:")
+    parts = callback.data.removeprefix("gh:lock:t:").split(":")
+    lock_type = parts[0]
+    try:
+        page = int(parts[1]) if len(parts) > 1 else 0
+    except ValueError:
+        page = 0
+    back_cb = "gh:cfg:main" if len(parts) > 2 and parts[2] == "1" else None
     if lock_type not in LOCK_TYPES:
         await callback.answer("Unknown lock.", show_alert=True)
         return
     try:
-        settings = await db.get_chat(message.chat.id)
+        settings = await db.get_chat(cid)
         stored = (settings.get("lock_actions") or {}).get(lock_type) or {}
         if str(stored.get("action")) in _PUNITIVE_LOCK_ACTIONS and (
-            not await has_right(message.chat.id, callback.from_user.id,
+            not await has_right(cid, callback.from_user.id,
                                 "can_restrict_members")
         ):
             # switching this lock back on would ban/mute members
@@ -293,8 +460,10 @@ async def toggle_lock(_, callback: types.CallbackQuery):
         else:
             locked.add(lock_type)
             answer = f"Locked {lock_type}"
-        await db.update_chat(message.chat.id, locks=sorted(locked))
-        await message.edit_reply_markup(reply_markup=_keyboard(locked))
+        await db.update_chat(cid, locks=sorted(locked))
+        settings = await db.get_chat(cid)
+        text, kb = render_locks_panel(title, settings, page=page, back_cb=back_cb)
+        await message.edit_text(concise_bot_text(text), parse_mode=enums.ParseMode.HTML, reply_markup=kb)
         await callback.answer(answer)
     except Exception:
         await callback.answer("Could not update lock.", show_alert=True)

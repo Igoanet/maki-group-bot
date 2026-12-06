@@ -9,9 +9,10 @@ from dataclasses import dataclass
 from pyrogram import enums, filters, types
 from pyrogram.errors import MessageNotModified
 
-from ghelp import app
+from ghelp import app, emojis
 from ghelp.config import config
 from ghelp.database import db
+from ghelp.emojis import EMOJI_IDS
 from ghelp.helpers import concise_bot_text, ikb, ikm, is_owner, require_owner
 from ghelp.link_detection import has_links, is_whisper
 from ghelp.selfdel import autodel_reply
@@ -84,30 +85,47 @@ def _revoke(chat_id: int) -> None:
 def _panel(settings):
     enabled = bool(settings.get("linkdel_on"))
     admins = enabled and bool(settings.get("linkdel_admins"))
+    on_tag = f"{emojis.CHECK} ON" if enabled else f"{emojis.CROSS} OFF"
+    adm_tag = f"{emojis.CHECK} ON" if admins else f"{emojis.CROSS} OFF"
     text = (
-        "<b>Link Deleter</b>\n\n"
-        f"Members: <b>{'ON' if enabled else 'OFF'}</b>\n"
-        f"Admin links: <b>{'ON' if admins else 'OFF'}</b>\n"
-        f"Limit: <b>3 warnings → mute for {_duration(_seconds(settings))}</b>\n\n"
-        "Covers links in text, captions, hidden links, URL buttons and edits. "
-        "The old URL-lock allowlist does not bypass this rule.\n"
-        "Only the group owner or bot owner can change these settings.\n\n"
-        "<b>Admin limit:</b> muting requires removing editable admin rights first. "
-        "The bot needs Add admins and Ban users rights. Admin rights are not restored automatically. "
-        "For other admins, the bot deletes links and reports that the owner must act.\n"
-        "Anonymous admin/channel posts can be deleted, but cannot receive personal warnings. "
-        "Group owner and bot owner are protected.\n\n"
-        "Custom mute duration: <code>/setwarntime 24h</code> (1m–30d). "
-        "24h is the mute duration, not warning expiry."
+        f"{emojis.SHIELD}  <b>Link Deleter</b>\n\n"
+        f"<blockquote>"
+        f"{emojis.USERS}  <b>Members:</b> {on_tag}\n"
+        f"{emojis.CROWN}  <b>Admin links:</b> {adm_tag}\n"
+        f"{emojis.CLOCK}  <b>Limit:</b> 3 warnings → mute for <code>{_duration(_seconds(settings))}</code>"
+        f"</blockquote>\n\n"
+        f"<blockquote expandable>"
+        f"Covers links in text, captions, hidden links, URL buttons and edits. "
+        f"Only the group owner or bot owner can change these settings.\n\n"
+        f"<b>Admin limit:</b> muting requires removing editable admin rights first "
+        f"(bot needs Add admins + Ban users). Anonymous channels are deleted without personal warns.\n"
+        f"Custom mute duration: <code>/setwarntime 24h</code> (1m–30d)."
+        f"</blockquote>"
     )
     keyboard = ikm([
-        [ikb(f"Link deleter: {'ON' if enabled else 'OFF'}", callback_data=f"gh:ld:{'disable' if enabled else 'enable'}",
-             style=enums.ButtonStyle.SUCCESS if enabled else enums.ButtonStyle.PRIMARY)],
-        [ikb(f"Admin links: {'ON' if admins else 'OFF'}", callback_data=f"gh:ld:{'admins-off' if admins else 'admin'}",
-             style=enums.ButtonStyle.SUCCESS if admins else enums.ButtonStyle.PRIMARY)],
-        [ikb(f"Mute time: {_duration(_seconds(settings))}", callback_data="gh:ld:time", style=enums.ButtonStyle.PRIMARY)],
-        [ikb("Refresh", callback_data="gh:ld:open", style=enums.ButtonStyle.PRIMARY),
-         ikb("Close", callback_data="gh:ld:close", style=enums.ButtonStyle.DANGER)],
+        [ikb(
+            f" Link Deleter: {'ON' if enabled else 'OFF'}",
+            callback_data=f"gh:ld:{'disable' if enabled else 'enable'}",
+            style=enums.ButtonStyle.SUCCESS if enabled else enums.ButtonStyle.PRIMARY,
+            icon_custom_emoji_id=EMOJI_IDS["check"] if enabled else EMOJI_IDS["shield"],
+        )],
+        [ikb(
+            f" Admin Links: {'ON' if admins else 'OFF'}",
+            callback_data=f"gh:ld:{'admins-off' if admins else 'admin'}",
+            style=enums.ButtonStyle.SUCCESS if admins else enums.ButtonStyle.PRIMARY,
+            icon_custom_emoji_id=EMOJI_IDS["crown"] if admins else EMOJI_IDS["lock"],
+        )],
+        [ikb(
+            f" Mute Time: {_duration(_seconds(settings))}",
+            callback_data="gh:ld:time",
+            style=enums.ButtonStyle.PRIMARY,
+            icon_custom_emoji_id=EMOJI_IDS["clock"],
+        )],
+        [
+            ikb(" Refresh", callback_data="gh:ld:open", style=enums.ButtonStyle.PRIMARY, icon_custom_emoji_id=EMOJI_IDS["replay"]),
+            ikb(" Settings", callback_data="gh:cfg:main", style=enums.ButtonStyle.PRIMARY, icon_custom_emoji_id=EMOJI_IDS["gear"]),
+            ikb(" Close", callback_data="gh:ld:close", style=enums.ButtonStyle.DANGER, icon_custom_emoji_id=EMOJI_IDS["cross"]),
+        ],
     ])
     return text, keyboard
 
@@ -278,8 +296,11 @@ async def linkdel_callback(_, callback: types.CallbackQuery):
                 "for a custom value (1m–30d). Warnings do not expire after this time.",
                 parse_mode=enums.ParseMode.HTML,
                 reply_markup=ikm([
-                    [ikb(_duration(s), callback_data=f"gh:ld:settime:{s}", style=enums.ButtonStyle.PRIMARY) for s in TIME_CHOICES],
-                    [ikb("Back", callback_data="gh:ld:open", style=enums.ButtonStyle.PRIMARY)],
+                    [ikb(f" {_duration(s)}", callback_data=f"gh:ld:settime:{s}", style=enums.ButtonStyle.PRIMARY, icon_custom_emoji_id=EMOJI_IDS["clock"]) for s in TIME_CHOICES],
+                    [
+                        ikb(" Back", callback_data="gh:ld:open", style=enums.ButtonStyle.PRIMARY, icon_custom_emoji_id=EMOJI_IDS["back"]),
+                        ikb(" Close", callback_data="gh:ld:close", style=enums.ButtonStyle.DANGER, icon_custom_emoji_id=EMOJI_IDS["cross"]),
+                    ],
                 ]),
             )
         if action.startswith("confirm:"):

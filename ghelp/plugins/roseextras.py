@@ -9,11 +9,12 @@ import logging
 from pyrogram import enums, filters, types
 from pyrogram.errors import FloodWait
 
-from ghelp import app
+from ghelp import app, emojis
+from ghelp.emojis import EMOJI_IDS
 from ghelp.selfdel import autodel_reply
 from ghelp.config import config
 from ghelp.database import db
-from ghelp.helpers import (admin_cache_clear_chat,
+from ghelp.helpers import (admin_cache_clear_chat, ikb, ikm,
                            is_owner, mention, parse_duration, require_admin,
                            require_owner, require_right, resolve_user)
 from ghelp.plugins.admin import (
@@ -224,13 +225,8 @@ async def warntime(_, m: types.Message):
 async def warning_settings(_, m: types.Message):
     if not await require_admin(m, "can_restrict_members", "Ban users"):
         return
-    cfg = await db.get_chat(m.chat.id)
-    await _reply(
-        m,
-        f"Warnings: limit <b>{int(cfg.get('warn_limit', 3))}</b>, "
-        f"action <b>{html.escape(str(cfg.get('warn_action', 'mute')))}</b>, "
-        f"mute time <b>{int(cfg.get('warn_time', 86400)) // 3600}h</b>.",
-    )
+    from ghelp.plugins.settings_hub import send_panel
+    await send_panel(m, "warns")
 
 
 @app.on_message(filters.group & filters.command(["adminerror", "anonadmin"], prefixes=PRE))
@@ -347,11 +343,21 @@ async def privacy(_, m: types.Message):
     if action in {"delete", "remove"}:
         await _reply(
             m,
-            "<b>Delete your data?</b>\nThis removes personal records held by this "
-            "bot. This cannot be undone.",
-            reply_markup=types.InlineKeyboardMarkup([[
-                types.InlineKeyboardButton("Confirm delete", callback_data=f"gh:privacy:delete:{m.from_user.id}"),
-                types.InlineKeyboardButton("Cancel", callback_data=f"gh:privacy:cancel:{m.from_user.id}"),
+            f"{emojis.TRASH}  <b>Delete your data?</b>\n"
+            f"<blockquote>This removes personal records held by this bot. This cannot be undone.</blockquote>",
+            reply_markup=ikm([[
+                ikb(
+                    " Confirm Delete",
+                    callback_data=f"gh:privacy:delete:{m.from_user.id}",
+                    style=enums.ButtonStyle.DANGER,
+                    icon_custom_emoji_id=EMOJI_IDS["trash"],
+                ),
+                ikb(
+                    " Cancel",
+                    callback_data=f"gh:privacy:cancel:{m.from_user.id}",
+                    style=enums.ButtonStyle.PRIMARY,
+                    icon_custom_emoji_id=EMOJI_IDS["cross"],
+                ),
             ]]),
         )
         return

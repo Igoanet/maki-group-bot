@@ -29,6 +29,8 @@ from pyrogram import enums, filters, types
 
 from ghelp import app
 from ghelp.bulk_delete import DeleteReport, delete_right, live_owner, run_delete
+from ghelp.emojis import EMOJI_IDS
+from ghelp.helpers import ikb, ikm
 from ghelp.selfdel import arm_delete, autodel_reply
 
 logger = logging.getLogger(__name__)
@@ -382,23 +384,26 @@ def _token() -> str:
 
 def _keyboard(token: str, *, stop: bool = False, resume: bool = False):
     if stop:
-        return types.InlineKeyboardMarkup([[
-            types.InlineKeyboardButton(
-                "Stop deletion",
+        return ikm([[
+            ikb(
+                " Stop Deletion",
                 callback_data=f"gh:bp:stop:{token}",
                 style=enums.ButtonStyle.DANGER,
+                icon_custom_emoji_id=EMOJI_IDS["cross"],
             )
         ]])
-    return types.InlineKeyboardMarkup([[
-        types.InlineKeyboardButton(
-            "Resume deletion" if resume else "Permanently delete",
+    return ikm([[
+        ikb(
+            " Resume Deletion" if resume else " Permanently Delete",
             callback_data=f"gh:bp:confirm:{token}",
             style=enums.ButtonStyle.DANGER,
+            icon_custom_emoji_id=EMOJI_IDS["replay"] if resume else EMOJI_IDS["trash"],
         ),
-        types.InlineKeyboardButton(
-            "Cancel",
+        ikb(
+            " Cancel",
             callback_data=f"gh:bp:cancel:{token}",
             style=enums.ButtonStyle.PRIMARY,
+            icon_custom_emoji_id=EMOJI_IDS["back"],
         ),
     ]])
 

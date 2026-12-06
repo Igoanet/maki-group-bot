@@ -16,7 +16,8 @@ import time
 from pyrogram import enums, filters, types
 
 from ghelp import app
-from ghelp.helpers import has_right, require_admin
+from ghelp.emojis import EMOJI_IDS
+from ghelp.helpers import has_right, ikb, ikm, require_admin
 
 PRE = ["/", "?", "!", "."]
 _last_run: dict[int, float] = {}
@@ -109,25 +110,28 @@ async def _release_claim(job: dict, token: str, *, rollback: bool = False) -> No
 
 def _keyboard(token: str, *, running: bool = False) -> types.InlineKeyboardMarkup:
     if running:
-        rows = [[types.InlineKeyboardButton(
-            "Stop Tag All",
+        rows = [[ikb(
+            " Stop Tag All",
             callback_data=f"gh:tagall:stop:{token}",
             style=enums.ButtonStyle.DANGER,
+            icon_custom_emoji_id=EMOJI_IDS["cross"],
         )]]
     else:
         rows = [[
-            types.InlineKeyboardButton(
-                "Start Tag All",
+            ikb(
+                " Start Tag All",
                 callback_data=f"gh:tagall:start:{token}",
                 style=enums.ButtonStyle.SUCCESS,
+                icon_custom_emoji_id=EMOJI_IDS["users"],
             ),
-            types.InlineKeyboardButton(
-                "Cancel",
+            ikb(
+                " Cancel",
                 callback_data=f"gh:tagall:cancel:{token}",
                 style=enums.ButtonStyle.DANGER,
+                icon_custom_emoji_id=EMOJI_IDS["cross"],
             ),
         ]]
-    return types.InlineKeyboardMarkup(rows)
+    return ikm(rows)
 
 
 def _reply_payload(message) -> str:

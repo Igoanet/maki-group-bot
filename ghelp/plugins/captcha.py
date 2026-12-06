@@ -143,6 +143,10 @@ async def captcha_command(_, m: types.Message) -> None:
     if not await require_admin(m, "can_restrict_members", "Ban users"):
         return
     arg = m.command[1].lower() if len(m.command) > 1 else ""
+    if not arg:
+        from ghelp.plugins.settings_hub import send_panel
+        await send_panel(m, "captcha")
+        return
     if arg not in ("on", "off"):
         await m.reply_text(
             "Usage: <code>/captcha on</code> or <code>/captcha off</code>",

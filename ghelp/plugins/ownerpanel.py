@@ -12,7 +12,7 @@ import logging
 import time
 
 from pyrogram import enums, filters, types
-from pyrogram.errors import FloodWait
+from pyrogram.errors import FloodWait, MessageNotModified
 
 from ghelp import app
 from ghelp.selfdel import autodel_reply
@@ -386,6 +386,7 @@ def _gc_group_kb(cid: int) -> types.InlineKeyboardMarkup:
         [
             ikb(" All Groups", callback_data="gh:gc:list:0", style=enums.ButtonStyle.SUCCESS, icon_custom_emoji_id=EMOJI_IDS["protect_back"]),
             ikb(" Owner Panel", callback_data="gh:owner:panel", style=enums.ButtonStyle.PRIMARY, icon_custom_emoji_id=EMOJI_IDS["crown"]),
+            ikb(" Close", callback_data="gh:close", style=enums.ButtonStyle.DANGER, icon_custom_emoji_id=EMOJI_IDS["cross"]),
         ],
     ])
 
@@ -977,7 +978,7 @@ async def group_console_cb(_, q: types.CallbackQuery):
 
     if act == "leavesure":
         await q.message.edit_text(
-            f"{emojis.DOOR}  <b>ʟᴇᴀᴠᴇ {title}?</b>\n<code>{cid}</code>",
+            f"{emojis.ALERT}  <b>ʟᴇᴀᴠᴇ {title}?</b>\n<code>{cid}</code>",
             parse_mode=enums.ParseMode.HTML,
             reply_markup=ikm([
                 [ikb(" Confirm Leave", callback_data=f"gh:gc:leaveok:{cid}", style=enums.ButtonStyle.DANGER, icon_custom_emoji_id=EMOJI_IDS["door"])],
@@ -1048,31 +1049,18 @@ async def groups_refresh_cb(_, q: types.CallbackQuery):
 
 # ---- /ginfo --------------------------------------------------------------
 
-@app.on_message(filters.command("ginfo", prefixes=PRE))
-async def ginfo(_, m: types.Message):
-    """Full card for one group: info + the bot's exact rights there."""
-    if not m.from_user or not await is_sudo(m.from_user.id):
-        return
-    if len(m.command) < 2:
-        await _reply(m, "Usage: <code>/ginfo &lt;chat_id&gt;</code> "
-                        "— see /groups for the ids.")
-        return
-    try:
-        cid = int(m.command[1])
-    except ValueError:
-        await _reply(m, "Error: give the numeric chat id (see /groups).")
-        return
+async def _render_ginfo_card(cid: int) -> tuple[str | None, str | None]:
     try:
         chat = await app.get_chat(cid)
         me = await app.get_me()
         member = await app.get_chat_member(cid, me.id)
     except Exception as exc:
-        await _reply(m, f"Error: could not read that group: "
-                        f"<code>{html.escape(str(exc)[:200])}</code>")
-        return
+        return None, (
+            f"Error: could not read that group: "
+            f"<code>{html.escape(str(exc)[:200])}</code>"
+        )
     if chat is None:
-        await _reply(m, "Error: could not read that group (no data).")
-        return
+        return None, "Error: could not read that group (no data)."
     if member.status == enums.ChatMemberStatus.OWNER:
         status_line = f"{emojis.CROWN}  <b>ʀᴏʟᴇ :</b> ᴏᴡɴᴇʀ"
     elif member.status == enums.ChatMemberStatus.ADMINISTRATOR:
@@ -1099,10 +1087,52 @@ async def ginfo(_, m: types.Message):
     desc = (getattr(chat, "description", None) or "").strip()
     if desc:
         text += f"\n\n{emojis.NOTES}  <i>{html.escape(desc[:200])}</i>"
-    await _reply(m, text, reply_markup=ikm([[
-        ikb(" Refresh", callback_data="gh:groups:refresh", style=enums.ButtonStyle.PRIMARY, icon_custom_emoji_id=EMOJI_IDS["replay"]),
+    return text, None
+
+
+def _ginfo_kb(cid: int) -> types.InlineKeyboardMarkup:
+    return ikm([[
+        ikb(" Refresh", callback_data=f"gh:ginfo:{cid}", style=enums.ButtonStyle.PRIMARY, icon_custom_emoji_id=EMOJI_IDS["replay"]),
         ikb(" Close", callback_data="gh:close", style=enums.ButtonStyle.DANGER, icon_custom_emoji_id=EMOJI_IDS["cross"]),
-    ]]))
+    ]])
+
+
+@app.on_message(filters.command("ginfo", prefixes=PRE))
+async def ginfo(_, m: types.Message):
+    """Full card for one group: info + the bot's exact rights there."""
+    if not m.from_user or not await is_sudo(m.from_user.id):
+        return
+    if len(m.command) < 2:
+        await _reply(m, "Usage: <code>/ginfo &lt;chat_id&gt;</code> "
+                        "— see /groups for the ids.")
+        return
+    try:
+        cid = int(m.command[1])
+    except ValueError:
+        await _reply(m, "Error: give the numeric chat id (see /groups).")
+        return
+    text, err = await _render_ginfo_card(cid)
+    if err or not text:
+        await _reply(m, err or "Error: could not read that group.")
+        return
+    await _reply(m, text, reply_markup=_ginfo_kb(cid))
+
+
+@app.on_callback_query(filters.regex(r"^gh:ginfo:(-?\d+)$"))
+async def ginfo_refresh_cb(_, q: types.CallbackQuery):
+    if not q.from_user or not await is_sudo(q.from_user.id):
+        return await q.answer("Owner or sudo only.", show_alert=True)
+    cid = int((q.data or "").split(":")[-1])
+    text, err = await _render_ginfo_card(cid)
+    if err or not text:
+        return await q.answer("Could not refresh group info.", show_alert=True)
+    try:
+        await q.message.edit_text(text, parse_mode=enums.ParseMode.HTML, reply_markup=_ginfo_kb(cid))
+    except MessageNotModified:
+        pass
+    except Exception:
+        return await q.answer("Could not update card.", show_alert=True)
+    await q.answer("Refreshed live!")
 
 
 # ---- /gsay ---------------------------------------------------------------

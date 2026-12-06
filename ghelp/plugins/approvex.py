@@ -21,6 +21,7 @@ from ghelp.approval_trust import (
 from ghelp.moderation_reply import send_reply
 from ghelp.selfdel import autodel_reply
 from ghelp.database import db
+from ghelp.emojis import EMOJI_IDS
 from ghelp.helpers import ikb, ikm, mention, require_admin, resolve_user
 
 logger = logging.getLogger(__name__)
@@ -132,9 +133,10 @@ def _close_callback(uid: int, chat_id: int) -> str:
 
 def _close_button(uid: int, chat_id: int):
     return ikb(
-        "Close",
+        " Close",
         callback_data=_close_callback(uid, chat_id),
         style=enums.ButtonStyle.DANGER,
+        icon_custom_emoji_id=EMOJI_IDS["cross"],
     )
 
 
@@ -153,12 +155,13 @@ def _settings_markup(cfg: dict, chat_id: int):
         current = _feature_enabled(cfg, feature)
         state = "ON" if current else "OFF"
         rows.append([ikb(
-            f"{label}: {state}",
+            f" {label}: {state}",
             callback_data=_settings_callback(
                 feature, not current, current, chat_id
             ),
             style=(enums.ButtonStyle.SUCCESS if current
                    else enums.ButtonStyle.PRIMARY),
+            icon_custom_emoji_id=EMOJI_IDS["check"] if current else EMOJI_IDS["lock"],
         )])
     rows.append([_close_button(0, chat_id)])
     return ikm(rows) if rows else None
@@ -175,12 +178,13 @@ def _feature_markup(cfg: dict, uid: int, chat_id: int, base_markup=None):
     for feature, label in _feature_labels().items():
         current = _feature_enabled(cfg, feature)
         rows.append([ikb(
-            f"{label}: {'ON' if current else 'OFF'}",
+            f" {label}: {'ON' if current else 'OFF'}",
             callback_data=_feature_toggle_callback(
                 uid, feature, not current, current, chat_id
             ),
             style=(enums.ButtonStyle.SUCCESS if current
                    else enums.ButtonStyle.PRIMARY),
+            icon_custom_emoji_id=EMOJI_IDS["check"] if current else EMOJI_IDS["lock"],
         )])
 
     old_rows = getattr(base_markup, "inline_keyboard", []) or []

@@ -27,6 +27,8 @@ from pyrogram import enums, filters, raw, types, utils
 
 from ghelp import app
 from ghelp.database import db
+from ghelp.emojis import EMOJI_IDS
+from ghelp.helpers import ikb, ikm
 
 logger = logging.getLogger(__name__)
 
@@ -501,11 +503,12 @@ async def _open_anonymous_verification(message: Any, args: list[str]) -> None:
         nonce=nonce,
     )
     _verifications[nonce] = item
-    keyboard = types.InlineKeyboardMarkup([[
-        types.InlineKeyboardButton(
-            "Verify Admin",
+    keyboard = ikm([[
+        ikb(
+            " Verify Admin",
             callback_data=f"gh:eg:verify:{nonce}",
             style=enums.ButtonStyle.SUCCESS,
+            icon_custom_emoji_id=EMOJI_IDS["check"],
         )
     ]])
     try:
@@ -892,20 +895,20 @@ async def _run_owner_action(message: Any, owner_id: int, args: list[str] | tuple
             nonce=nonce,
         )
         _consents[nonce] = consent
-        keyboard = types.InlineKeyboardMarkup(
-            [[
-                types.InlineKeyboardButton(
-                    "Apply to admins: Yes",
-                    callback_data=f"gh:eg:yes:{nonce}",
-                    style=enums.ButtonStyle.SUCCESS,
-                ),
-                types.InlineKeyboardButton(
-                    "No",
-                    callback_data=f"gh:eg:no:{nonce}",
-                    style=enums.ButtonStyle.PRIMARY,
-                ),
-            ]]
-        )
+        keyboard = ikm([[
+            ikb(
+                " Apply to admins: Yes",
+                callback_data=f"gh:eg:yes:{nonce}",
+                style=enums.ButtonStyle.SUCCESS,
+                icon_custom_emoji_id=EMOJI_IDS["check"],
+            ),
+            ikb(
+                " No",
+                callback_data=f"gh:eg:no:{nonce}",
+                style=enums.ButtonStyle.PRIMARY,
+                icon_custom_emoji_id=EMOJI_IDS["cross"],
+            ),
+        ]])
         try:
             card = await _reply(
                 message,

@@ -32,6 +32,7 @@ from ghelp import app
 from ghelp.bulk_delete import _prepare_delete_request, delete_right
 from ghelp.config import config
 from ghelp.database import db
+from ghelp.emojis import EMOJI_IDS
 from ghelp.helpers import has_right, ikb, ikm, is_admin, require_admin
 from ghelp.message_scope import SCOPES, matches_scope
 
@@ -1021,21 +1022,24 @@ def _menu_keyboard(item: MenuState, cfg: dict):
             ],
             [
                 ikb(
-                    "Clear watched users",
+                    " Clear watched users",
                     callback_data=_callback(item, "clear"),
                     style=enums.ButtonStyle.DANGER,
+                    icon_custom_emoji_id=EMOJI_IDS["trash"],
                 ),
                 ikb(
-                    "Reset",
+                    " Reset",
                     callback_data=_callback(item, "reset"),
                     style=enums.ButtonStyle.DANGER,
+                    icon_custom_emoji_id=EMOJI_IDS["replay"],
                 ),
             ],
             [
                 ikb(
-                    "Close",
+                    " Close",
                     callback_data=_callback(item, "close"),
-                    style=enums.ButtonStyle.PRIMARY,
+                    style=enums.ButtonStyle.DANGER,
+                    icon_custom_emoji_id=EMOJI_IDS["cross"],
                 )
             ],
         ]

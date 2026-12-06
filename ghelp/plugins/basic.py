@@ -733,6 +733,8 @@ HELP_SECTIONS: dict[str, dict] = {
         "title": "Bot settings, logs, backup, PM connection",
         "intro": "Admins only; PM connection commands are marked below.",
         "cmds": [
+            ("/settings", "open interactive group settings hub (also /cfg)."),
+            ("/commands", "in PM: browse command centre & pick a group."),
             ("/adminerror on|off", "reply when non-admins try admin commands (default on)."),
             ("/anonadmin on|off", "let anonymous admins use admin commands."),
             ("/disable command", "hide a command from non-admins, e.g. <code>/disable afk</code>."),
@@ -1156,7 +1158,13 @@ def _category_keyboard(cat: str) -> types.InlineKeyboardMarkup:
             callback_data="gh:help:main",
             style=enums.ButtonStyle.PRIMARY,
             icon_custom_emoji_id=EMOJI_IDS["protect_back"],
-        )
+        ),
+        ikb(
+            " Close",
+            callback_data="gh:close",
+            style=enums.ButtonStyle.DANGER,
+            icon_custom_emoji_id=EMOJI_IDS["cross"],
+        ),
     ])
     return ikm(rows)
 
@@ -1393,13 +1401,6 @@ async def start_command(_, m: types.Message) -> None:
             return
 
         payload = (m.command[1] if len(m.command) > 1 else "").strip()
-        if payload.startswith(("wc_", "wr_")):
-            try:
-                from ghelp.plugins.welcome import serve_deeplink as _serve_wc
-            except ImportError:
-                _serve_wc = None
-            if _serve_wc is not None and await _serve_wc(m, payload):
-                return
         if payload:
             try:
                 from ghelp.plugins.rulesx import serve_deeplink as _serve
@@ -1806,7 +1807,21 @@ async def bot_added(_, m: types.Message) -> None:
                     style=enums.ButtonStyle.PRIMARY,
                     icon_custom_emoji_id=EMOJI_IDS["gear"],
                 ),
-            ]
+            ],
+            [
+                ikb(
+                    " Group Settings",
+                    callback_data="gh:cfg:main",
+                    style=enums.ButtonStyle.PRIMARY,
+                    icon_custom_emoji_id=EMOJI_IDS["shield"],
+                ),
+                ikb(
+                    " Close",
+                    callback_data="gh:close",
+                    style=enums.ButtonStyle.DANGER,
+                    icon_custom_emoji_id=EMOJI_IDS["cross"],
+                ),
+            ],
         ])
         await m.reply_text(
             f"{emojis.SHIELD}  <b>˹ᴍᴀᴋɪ 𓆩⚔️𓆪 ɢᴜᴀʀᴅ♪</b>  {emojis.DOVE}\n\n"

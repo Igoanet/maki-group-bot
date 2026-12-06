@@ -26,8 +26,9 @@ import logging
 
 from pyrogram import enums, filters, types
 
-from ghelp import app
+from ghelp import app, emojis
 from ghelp.database import db
+from ghelp.emojis import EMOJI_IDS
 from ghelp.helpers import ikb, ikm
 
 logger = logging.getLogger(__name__)
@@ -98,13 +99,18 @@ def _powers_keyboard(selected: set) -> types.InlineKeyboardMarkup:
     for i in range(0, len(keys), 2):
         row = []
         for k in keys[i:i + 2]:
-            mark = "Selected" if k in selected else "Not selected"
-            row.append(ikb(f"{mark} {RIGHTS[k][1]}",
-                           callback_data=f"gh:pr:t:{k}",
-                           style=enums.ButtonStyle.PRIMARY))
+            on = k in selected
+            row.append(ikb(
+                f" {RIGHTS[k][1]}",
+                callback_data=f"gh:pr:t:{k}",
+                style=enums.ButtonStyle.SUCCESS if on else enums.ButtonStyle.PRIMARY,
+                icon_custom_emoji_id=EMOJI_IDS["check"] if on else EMOJI_IDS["gear"],
+            ))
         rows.append(row)
-    rows.append([ikb("Done", callback_data="gh:pr:done",
-                     style=enums.ButtonStyle.SUCCESS)])
+    rows.append([
+        ikb(" Done", callback_data="gh:pr:done", style=enums.ButtonStyle.SUCCESS, icon_custom_emoji_id=EMOJI_IDS["check"]),
+        ikb(" Close", callback_data="gh:close", style=enums.ButtonStyle.DANGER, icon_custom_emoji_id=EMOJI_IDS["cross"]),
+    ])
     return ikm(rows)
 
 
@@ -277,7 +283,7 @@ async def promote_command(_, m: types.Message) -> None:
             text += ("\nSkipped (missing from my rights or yours): "
                      + ", ".join(label for _, label in skipped))
         await m.reply_text(text, parse_mode=enums.ParseMode.HTML)
-    except Exception as exc:
+    except Exception:
         # Full traceback: the one-line message hid the real cause for hours
         # and led to several wrong fixes (owner 2026-10-18).
         logger.exception("promote failed in chat %s", getattr(m.chat, "id", "?"))
@@ -300,10 +306,12 @@ async def promotepowers_command(_, m: types.Message) -> None:
     try:
         cfg = await db.get_chat(m.chat.id)
         await m.reply_text(
-            "<b>Promote powers</b>\n"
-            "Choose the rights granted by <code>/promote</code>.\n"
-            "<code>/fullpromote</code> also grants <b>Add admins</b>.\n"
-            "<i>Each right requires both the bot and the promoting admin to hold it.</i>",
+            f"{emojis.CROWN}  <b>Promote Powers</b>\n\n"
+            f"<blockquote>"
+            f"Choose the default rights granted by <code>/promote</code>.\n"
+            f"<code>/fullpromote</code> adds <b>Add admins</b> on top.\n"
+            f"<i>Green = Granted · Blue = Not granted</i>"
+            f"</blockquote>",
             parse_mode=enums.ParseMode.HTML,
             reply_markup=_powers_keyboard(set(cfg["promote_rights"])),
         )

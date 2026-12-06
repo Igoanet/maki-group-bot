@@ -35,7 +35,8 @@ from ghelp.activity_store import (
 )
 from ghelp.chatfight_image import DEFAULT_TITLE_WIDTH, render_leaderboard
 from ghelp.database import db
-from ghelp.helpers import has_right, ikb, ikm, is_admin
+from ghelp.emojis import EMOJI_IDS
+from ghelp.helpers import has_right, ikb, ikm
 from ghelp.selfdel import autodel_reply
 
 logger = logging.getLogger(__name__)
@@ -216,14 +217,18 @@ def _cb(chat_id, action):
     return f"gh:cf:{chat_id}:{action}"
 
 
+_PERIOD_ICONS = {"day": "clock", "week": "fire", "all": "crown"}
+
+
 def _main_keyboard(chat_id, period):
     """The only keyboard placed on a new leaderboard card."""
 
     return ikm([[
         ikb(
-            PERIOD_BUTTONS[key],
+            f" {PERIOD_BUTTONS[key]}",
             _cb(chat_id, key),
             style=enums.ButtonStyle.SUCCESS if key == period else enums.ButtonStyle.PRIMARY,
+            icon_custom_emoji_id=EMOJI_IDS.get(_PERIOD_ICONS.get(key, "stats")),
         )
         for key in PERIODS
     ]])

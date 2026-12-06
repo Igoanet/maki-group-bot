@@ -26,6 +26,7 @@ from pyrogram.errors import FloodWait
 
 from ghelp import app
 from ghelp.config import config
+from ghelp.emojis import EMOJI_IDS
 from ghelp.helpers import ikb, ikm
 
 logger = logging.getLogger(__name__)
@@ -83,18 +84,20 @@ _CONFIRM_TXT = (
     "Pakka karna hai?"
 )
 _CONFIRM_KB = ikm([[
-    ikb("Haan, sab delete karo", callback_data="gh:cm:go",
-        style=enums.ButtonStyle.DANGER),
-    ikb("Rehne do", callback_data="gh:cm:no",
-        style=enums.ButtonStyle.PRIMARY),
+    ikb(" Haan, sab delete karo", callback_data="gh:cm:go",
+        style=enums.ButtonStyle.DANGER, icon_custom_emoji_id=EMOJI_IDS["trash"]),
+    ikb(" Rehne do", callback_data="gh:cm:no",
+        style=enums.ButtonStyle.PRIMARY, icon_custom_emoji_id=EMOJI_IDS["back"]),
 ]])
 _START_KB = ikm([[
-    ikb("Start clearing", callback_data="gh:cm:open",
-        style=enums.ButtonStyle.DANGER),
+    ikb(" Start clearing", callback_data="gh:cm:open",
+        style=enums.ButtonStyle.DANGER, icon_custom_emoji_id=EMOJI_IDS["trash"]),
+    ikb(" Close", callback_data="gh:close",
+        style=enums.ButtonStyle.PRIMARY, icon_custom_emoji_id=EMOJI_IDS["cross"]),
 ]])
 _STOP_KB = ikm([[
-    ikb("Stop", callback_data="gh:cm:stop",
-        style=enums.ButtonStyle.DANGER),
+    ikb(" Stop", callback_data="gh:cm:stop",
+        style=enums.ButtonStyle.DANGER, icon_custom_emoji_id=EMOJI_IDS["cross"]),
 ]])
 
 

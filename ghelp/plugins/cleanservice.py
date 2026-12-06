@@ -18,9 +18,10 @@ from dataclasses import dataclass, field
 
 from pyrogram import enums, errors, filters, raw, types
 
-from ghelp import app
+from ghelp import app, emojis
 from ghelp.bulk_delete import _is_group_scoped, _prepare_delete_request, delete_right
 from ghelp.database import db
+from ghelp.emojis import EMOJI_IDS
 from ghelp.helpers import ikb, ikm
 
 logger = logging.getLogger(__name__)
@@ -112,27 +113,38 @@ def _member_ids(message, kind: str) -> tuple[int, ...]:
 
 
 def _status_text(enabled: bool) -> str:
+    state = f"{emojis.CHECK} ON" if enabled else f"{emojis.CROSS} OFF"
     return (
-        f"<b>Service-message cleanup</b>: <b>{'ON' if enabled else 'OFF'}</b>.\n"
-        "Only new join/leave messages."
+        f"{emojis.TRASH}  <b>Service-message cleanup</b>: <b>{state}</b>\n"
+        f"<blockquote>Removes join/leave service messages when enabled.</blockquote>"
     )
 
 
 def _keyboard(token: str, enabled: bool):
-    return ikm(
-        [[
+    return ikm([
+        [
             ikb(
-                "ON",
+                " ON",
                 callback_data=f"gh:cs:on:{token}",
-                style=enums.ButtonStyle.SUCCESS,
+                style=enums.ButtonStyle.SUCCESS if enabled else enums.ButtonStyle.PRIMARY,
+                icon_custom_emoji_id=EMOJI_IDS["check"],
             ),
             ikb(
-                "OFF",
+                " OFF",
                 callback_data=f"gh:cs:off:{token}",
-                style=enums.ButtonStyle.PRIMARY,
+                style=enums.ButtonStyle.DANGER if not enabled else enums.ButtonStyle.PRIMARY,
+                icon_custom_emoji_id=EMOJI_IDS["cross"],
             ),
-        ]]
-    )
+        ],
+        [
+            ikb(
+                " Close",
+                callback_data="gh:close",
+                style=enums.ButtonStyle.DANGER,
+                icon_custom_emoji_id=EMOJI_IDS["cross"],
+            ),
+        ],
+    ])
 
 
 @dataclass
@@ -298,10 +310,9 @@ async def cleanservice_command(_, message: types.Message) -> None:
             )
             enabled = bool(current)
         else:
+            # Keep the command nondestructive and useful for typos: show the
+            # current state rather than changing anything.
             enabled = None
-        # Keep the command nondestructive and useful for typos: show the
-        # current state rather than changing anything.
-        enabled = None
     await _show_menu(message, enabled=enabled)
 
 

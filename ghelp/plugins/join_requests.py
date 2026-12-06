@@ -9,8 +9,9 @@ from dataclasses import dataclass
 from pyrogram import enums, filters
 from pyrogram.errors import MessageNotModified
 
-from ghelp import app
+from ghelp import app, emojis
 from ghelp import join_requests as service
+from ghelp.emojis import EMOJI_IDS
 from ghelp.helpers import concise_bot_text, ikb, ikm
 from ghelp.selfdel import autodel_reply
 
@@ -62,31 +63,35 @@ def _panel(settings):
     mode = settings.get("join_request_mode", "off")
     label = MODES.get(mode, MODES["off"])
     text = (
-        "<b>Join Requests</b>\n\n"
-        f"Current mode: <b>{label}</b>\n\n"
-        "<b>Verify in DM:</b> Maki sends a short arithmetic question. "
-        "Only that requester can answer; a correct answer approves the request immediately.\n"
-        "<b>Instant join (ON):</b> new requests are accepted without verification.\n"
-        "<b>Manual (OFF):</b> admins handle requests themselves.\n\n"
-        "These modes affect new requests. <b>Accept all pending</b> includes older requests "
-        "already waiting on Telegram, without verification.\n"
-        "Existing separate after-join rules still apply to bulk approvals.\n\n"
-        "Admins need <b>Invite users</b> permission, and Maki needs it too. "
-        "Use a join-request invite link; this setting does not convert ordinary invite links.\n"
-        "If a verification DM cannot be delivered, the request stays pending. "
-        "The requester can open Maki privately and send <code>/verifyrequests</code>."
+        f"{emojis.USERS}  <b>Join Requests</b>\n\n"
+        f"<blockquote>"
+        f"{emojis.GEAR}  <b>Current mode:</b> <code>{html.escape(label)}</code>\n\n"
+        f"• <b>Verify in DM:</b> Maki sends an arithmetic check before approving.\n"
+        f"• <b>Instant join (ON):</b> Accept new requests immediately.\n"
+        f"• <b>Manual (OFF):</b> Admins review manually."
+        f"</blockquote>\n\n"
+        f"<blockquote expandable>"
+        f"<b>Accept all pending</b> approves waiting Telegram requests without verification "
+        f"(after-join rules remain active). Needs <b>Invite users</b> right for both admin &amp; bot. "
+        f"Users whose DM failed can run <code>/verifyrequests</code> privately."
+        f"</blockquote>"
     )
     rows = [
         [ikb(
-            label, callback_data=f"gh:jr:mode:{value}",
+            f" {lbl}",
+            callback_data=f"gh:jr:mode:{value}",
             style=enums.ButtonStyle.SUCCESS if mode == value else enums.ButtonStyle.PRIMARY,
+            icon_custom_emoji_id=EMOJI_IDS["check"] if mode == value else EMOJI_IDS["door"],
         )]
-        for value, label in MODES.items()
+        for value, lbl in MODES.items()
     ]
     rows += [
-        [ikb("Accept all pending", callback_data="gh:jr:all", style=enums.ButtonStyle.DANGER)],
-        [ikb("Refresh", callback_data="gh:jr:open", style=enums.ButtonStyle.PRIMARY),
-         ikb("Close", callback_data="gh:jr:close", style=enums.ButtonStyle.DANGER)],
+        [ikb(" Accept All Pending", callback_data="gh:jr:all", style=enums.ButtonStyle.DANGER, icon_custom_emoji_id=EMOJI_IDS["users"])],
+        [
+            ikb(" Refresh", callback_data="gh:jr:open", style=enums.ButtonStyle.PRIMARY, icon_custom_emoji_id=EMOJI_IDS["replay"]),
+            ikb(" Settings", callback_data="gh:cfg:main", style=enums.ButtonStyle.PRIMARY, icon_custom_emoji_id=EMOJI_IDS["gear"]),
+            ikb(" Close", callback_data="gh:jr:close", style=enums.ButtonStyle.DANGER, icon_custom_emoji_id=EMOJI_IDS["cross"]),
+        ],
     ]
     return text, ikm(rows)
 
@@ -230,8 +235,8 @@ async def settings_callback(_, callback):
                     "Separate after-join group rules remain active.",
                     parse_mode=enums.ParseMode.HTML,
                     reply_markup=ikm([
-                        [ikb("Accept all now", callback_data=f"gh:jr:confirm:{token}", style=enums.ButtonStyle.DANGER)],
-                        [ikb("Cancel", callback_data="gh:jr:cancel", style=enums.ButtonStyle.PRIMARY)],
+                        [ikb(" Accept All Now", callback_data=f"gh:jr:confirm:{token}", style=enums.ButtonStyle.DANGER, icon_custom_emoji_id=EMOJI_IDS["warning"])],
+                        [ikb(" Cancel", callback_data="gh:jr:cancel", style=enums.ButtonStyle.PRIMARY, icon_custom_emoji_id=EMOJI_IDS["back"])],
                     ]),
                 )
             except BaseException:

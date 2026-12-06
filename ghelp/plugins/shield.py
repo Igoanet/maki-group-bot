@@ -236,27 +236,8 @@ async def shield_command(_, m: types.Message) -> None:
     args = [a.lower() for a in (m.command or [])[1:]]
     try:
         if not args:
-            cfg = await db.get_chat(m.chat.id)
-            packs = cfg["shield_packs"]
-            await m.reply_text(
-                "<b>Shield</b>\n"
-                f"Status: <b>{'ON' if cfg['shield_on'] else 'OFF'}</b>\n"
-                f"AI media scan: <b>{cfg['shield_scan']}</b>"
-                f" (new = first {cfg['shield_new_h']}h after joining)\n"
-                f"New-member media lock: <b>{'ON' if cfg['shield_media_lock'] else 'OFF'}</b>\n"
-                f"Blocked sticker packs: <b>{len(packs)}</b>\n"
-                f"Blacklisted words: <b>{len(cfg['shield_badwords'])}</b>"
-                " (built-in illegal terms always active)\n"
-                f"Piracy-link filter: <b>{'ON' if cfg['shield_copyright'] else 'OFF'}</b>\n\n"
-                "<code>/shield on|off</code>\n"
-                "<code>/shield scan all|new|off</code>\n"
-                "<code>/shield newhours &lt;1-168&gt;</code>\n"
-                "<code>/shield medialock on|off</code>\n"
-                "<code>/shield banpack</code> / <code>allowpack</code> (reply to a sticker)\n"
-                "<code>/shield blockword</code> / <code>unblockword</code> &lt;word&gt;\n"
-                "<code>/shield copyright on|off</code>",
-                parse_mode=enums.ParseMode.HTML,
-            )
+            from ghelp.plugins.settings_hub import send_panel
+            await send_panel(m, "shield")
             return
 
         if len(args) == 1 and args[0] in ("on", "off"):

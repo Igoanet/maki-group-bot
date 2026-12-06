@@ -15,6 +15,8 @@ from pyrogram import Client, enums, filters, types
 from ghelp import app
 from ghelp.config import config
 from ghelp.database import db
+from ghelp.emojis import EMOJI_IDS
+from ghelp.helpers import ikb, ikm
 
 _PRE = ["/", "!", "?", "."]
 
@@ -134,8 +136,9 @@ async def _save(rows):
 
 
 def _kb():
-    return types.InlineKeyboardMarkup([[
-        types.InlineKeyboardButton("Refresh", callback_data="ap:scan")
+    return ikm([[
+        ikb(" Refresh", callback_data="ap:scan", style=enums.ButtonStyle.PRIMARY, icon_custom_emoji_id=EMOJI_IDS["replay"]),
+        ikb(" Close", callback_data="gh:close", style=enums.ButtonStyle.DANGER, icon_custom_emoji_id=EMOJI_IDS["cross"]),
     ]])
 
 

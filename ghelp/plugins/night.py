@@ -61,6 +61,10 @@ async def nightmode_command(_, m: types.Message) -> None:
     if not await require_admin(m, "can_restrict_members", "Ban users"):
         return
     try:
+        if len(m.command) == 1:
+            from ghelp.plugins.settings_hub import send_panel
+            await send_panel(m, "night")
+            return
         if len(m.command) != 2 or m.command[1].lower() not in ("on", "off"):
             await m.reply_text(
                 "<b>Usage:</b> <code>/nightmode on|off</code>",

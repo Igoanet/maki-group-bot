@@ -16,11 +16,11 @@ from ghelp import app
 from ghelp import approval_trust
 from ghelp.config import config
 from ghelp.database import db
-from ghelp.helpers import bot_can, ikb, ikm, mention, require_admin, safe_restrict, is_owner, resolve_user
+from ghelp.emojis import EMOJI_IDS
+from ghelp.helpers import bot_can, ikb, ikm, mention, require_admin, safe_restrict, resolve_user
 from ghelp import join_requests
 from ghelp.approval_trust import (
     add_approved,
-    exemption_description,
     feature_counts,
     is_approved,
 )
@@ -87,9 +87,10 @@ def _features_text(cfg, uid: int) -> str:
 
 def _features_button(uid: int, chat_id: int):
     return ikb(
-        "Approved features",
+        " Approved features",
         callback_data=f"gh:ap:f:{uid}:{chat_id}",
         style=enums.ButtonStyle.PRIMARY,
+        icon_custom_emoji_id=EMOJI_IDS["gear"],
     )
 
 
@@ -97,14 +98,14 @@ def _actions(uid, *, approve=True, unmute=True, show_features=False,
              chat_id=None):
     rows = []
     if approve:
-        rows.append([ikb("Approve filters only", callback_data=f"gh:ap:a:{uid}", style=enums.ButtonStyle.SUCCESS)])
+        rows.append([ikb(" Approve filters only", callback_data=f"gh:ap:a:{uid}", style=enums.ButtonStyle.SUCCESS, icon_custom_emoji_id=EMOJI_IDS["check"])])
     if unmute:
-        rows.append([ikb("Unmute user", callback_data=f"gh:ap:u:{uid}", style=enums.ButtonStyle.PRIMARY)])
+        rows.append([ikb(" Unmute user", callback_data=f"gh:ap:u:{uid}", style=enums.ButtonStyle.PRIMARY, icon_custom_emoji_id=EMOJI_IDS["mic"])])
     if show_features and chat_id is not None:
         rows.append([_features_button(uid, chat_id)])
     if not rows:
         return None
-    rows.append([ikb("Ban", callback_data=f"gh:ap:b:{uid}", style=enums.ButtonStyle.DANGER)])
+    rows.append([ikb(" Ban", callback_data=f"gh:ap:b:{uid}", style=enums.ButtonStyle.DANGER, icon_custom_emoji_id=EMOJI_IDS["sword"])])
     return ikm(rows)
 
 
