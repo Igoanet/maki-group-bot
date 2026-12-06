@@ -1099,13 +1099,7 @@ def _help_keyboard(page: int = 1, owner: bool = False) -> types.InlineKeyboardMa
             rows.append(nav)
     rows.append([
         ikb(
-            " Back",
-            callback_data="gh:start:back",
-            style=enums.ButtonStyle.DANGER,
-            icon_custom_emoji_id=EMOJI_IDS["protect_back"],
-        ),
-        ikb(
-            " Close",
+            " Closed",
             callback_data="gh:close",
             style=enums.ButtonStyle.DANGER,
             icon_custom_emoji_id=EMOJI_IDS["cross"],
